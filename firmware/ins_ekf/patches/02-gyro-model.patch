@@ -1,0 +1,267 @@
+diff --git a/Core/Inc/ekf_if.h b/Core/Inc/ekf_if.h
+index 164178d..c360148 100644
+--- a/Core/Inc/ekf_if.h
++++ b/Core/Inc/ekf_if.h
+@@ -9,9 +9,25 @@
+ #include <arm_math.h>
+ #include <math.h>
+ 
+-#define STATE_SPACE_DIM 	 (10)
++#include "gyro_model.h" /* GYRO_N_GM and GYRO_MODEL_INIT, written from a GMWM fit */
++
++#define GYRO_BIAS_IDX   (10) /* gyro bias [rad/s], body x y z */
++#define GYRO_GM_IDX     (13) /* the Gauss-Markov terms of the gyro error model [rad/s] */
++#define STATE_SPACE_DIM (13 + GYRO_N_GM)
++#define GYRO_GM_LEN     (GYRO_N_GM > 0 ? GYRO_N_GM : 1)
+ #define MEASUREMENT_SPACE_DIM (6)
+ 
++/* A gyro error model from a GMWM fit, per body axis (FRD) */
++typedef struct
++{
++	float32_t R[3];                 /* white noise variance of one gyro sample [rad^2/s^2] */
++	float32_t rw[3];                /* random walk: bias increment variance per second [rad^2/s^3] */
++	float32_t bias_var;             /* variance of the bias at start [rad^2/s^2], not from GMWM */
++	uint8_t   gm_axis[GYRO_GM_LEN]; /* the axis each Gauss-Markov term adds to: 0 x, 1 y, 2 z */
++	float32_t gm_tc[GYRO_GM_LEN];   /* its correlation time [s] */
++	float32_t gm_var[GYRO_GM_LEN];  /* its stationary variance [rad^2/s^2] */
++} gyro_model_t;
++
+ typedef struct ekf_if ekf_if_t;
+ struct ekf_if
+ {
+@@ -19,6 +35,8 @@ struct ekf_if
+ 	double_t yaw; 				/* [rad] user-defined upon compilation due to lack of magnetometer */
+ 	uint32_t t_us; 				/* [us] last measured timestamp */
+ 	float32_t last_gyro[3];
++	bool still;                    /* the body is known not to rotate: hold the attitude, correct the gyro errors */
++	const gyro_model_t *gyro_model;
+ 
+ 	float32_t X_buf[STATE_SPACE_DIM]; 					/* state-space */
+ 	float32_t P_buf[STATE_SPACE_DIM * STATE_SPACE_DIM]; /* Error-state covariance matrix */
+diff --git a/Core/Src/ekf_imp.c b/Core/Src/ekf_imp.c
+index d38392f..3d92c0c 100644
+--- a/Core/Src/ekf_imp.c
++++ b/Core/Src/ekf_imp.c
+@@ -33,6 +33,7 @@
+ 	static void set_initial_quaternion_from_gravity(ekf_if_t* self, float32_t* a_xyz);
+ 	static void send_ekf_correction(ekf_if_t *self, gnss_msg_t* measurement);
+ 	static void send_ekf_prediction(ekf_if_t *self);
++	static void correct_zero_rate(ekf_if_t *self);
+ 
+ /* ----------------------------- */
+ 
+@@ -51,8 +52,8 @@ static const osThreadAttr_t ekf_task_attributes = {
+ 
+ static ekf_if_t ekf;
+ static const float32_t SA2 = 0.3*0.3;
+-static const float32_t SG2 = 0.05*0.05;
+ static const float32_t GRAVITY = 9.81f;
++static const gyro_model_t gyro_model = GYRO_MODEL_INIT;
+ 
+ static osMessageQueueId_t gnss_queue;
+ static osMessageQueueId_t imu_queue;
+@@ -142,6 +143,16 @@ static void ekf_init(ekf_if_t* self, double_t user_defined_yaw)
+ 	{
+ 		MAT_SEL(self->P_buf, i, i, STATE_SPACE_DIM) = 0.1f;
+ 	}
++	self->gyro_model = &gyro_model;
++	self->still = false;
++	for(uint8_t a = 0; a < 3; ++a)
++	{
++		MAT_SEL(self->P_buf, GYRO_BIAS_IDX + a, GYRO_BIAS_IDX + a, STATE_SPACE_DIM) = gyro_model.bias_var;
++	}
++	for(uint8_t j = 0; j < GYRO_N_GM; ++j)
++	{
++		MAT_SEL(self->P_buf, GYRO_GM_IDX + j, GYRO_GM_IDX + j, STATE_SPACE_DIM) = gyro_model.gm_var[j];
++	}
+ 
+ 	for(uint8_t i = 0; i < MEASUREMENT_SPACE_DIM; ++i)
+ 	{
+@@ -292,6 +303,21 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 		q[1] = self->X_buf[7];
+ 		q[2] = self->X_buf[8];
+ 		q[3] = self->X_buf[9];
++		const float32_t xi[4][3] = {{-q[1], -q[2], -q[3]}, {q[0], -q[3], q[2]}, {q[3], q[0], -q[1]}, {-q[2], q[1], q[0]}}; /* dq/dt = Xi(q) w / 2 */
++
++		/* The rate is the gyro sample less its estimated errors, zero while the body is known still */
++		float32_t w_err[3];
++		for(uint8_t a = 0; a < 3; ++a)
++		{
++			w_err[a] = self->X_buf[GYRO_BIAS_IDX + a];
++		}
++		for(uint8_t j = 0; j < GYRO_N_GM; ++j)
++		{
++			w_err[gyro_model.gm_axis[j]] += self->X_buf[GYRO_GM_IDX + j];
++		}
++		wx = self->still ? 0.0f : (wx - w_err[0]);
++		wy = self->still ? 0.0f : (wy - w_err[1]);
++		wz = self->still ? 0.0f : (wz - w_err[2]);
+ 
+ 		an = (ax * (-1 + (2 * (q[0]*q[0] + q[1]*q[1])))) + (ay * (2 * (q[1]*q[2] - q[0]*q[3]))) + (az * (2 * (q[1]*q[3] + q[0]*q[2])));
+ 		ae = (ax * (2 * (q[1]*q[2] + q[0]*q[3]))) + (ay * (-1 + (2 * (q[0]*q[0] + q[2]*q[2])))) + (az * (2 * (q[2]*q[3] - q[0]*q[1])));
+@@ -316,6 +342,14 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 		self->X_buf[9] = self->X_buf[9] + (((q[0]*wz) + 	(q[1]*wy) + 	(-q[2]*wx)) 	*	(dt_by_2));
+ 		arm_quaternion_normalize_f32(&self->X_buf[6], &self->X_buf[6], 1);
+ 
++		/* Gauss-Markov terms decay over the step */
++		float32_t gm_phi[GYRO_GM_LEN];
++		for(uint8_t j = 0; j < GYRO_N_GM; ++j)
++		{
++			gm_phi[j] = expf(-dt / gyro_model.gm_tc[j]);
++			self->X_buf[GYRO_GM_IDX + j] *= gm_phi[j];
++		}
++
+ 
+ 		memset(self->F_buf, 0, sizeof(self->F_buf));
+ 		for(uint8_t i=0; i < STATE_SPACE_DIM; ++i)
+@@ -403,6 +437,26 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 		MAT_SEL(self->F_buf, 9, 7, STATE_SPACE_DIM) = (wy*dt_by_2);
+ 		MAT_SEL(self->F_buf, 9, 8, STATE_SPACE_DIM) = (-wx*dt_by_2);
+ 
++		/* The gyro errors enter the attitude as w does, with the opposite sign */
++		if(!self->still)
++		{
++			for(uint8_t i = 0; i < 4; ++i)
++			{
++				for(uint8_t a = 0; a < 3; ++a)
++				{
++					MAT_SEL(self->F_buf, 6 + i, GYRO_BIAS_IDX + a, STATE_SPACE_DIM) = -dt_by_2 * xi[i][a];
++				}
++				for(uint8_t j = 0; j < GYRO_N_GM; ++j)
++				{
++					MAT_SEL(self->F_buf, 6 + i, GYRO_GM_IDX + j, STATE_SPACE_DIM) = -dt_by_2 * xi[i][gyro_model.gm_axis[j]];
++				}
++			}
++		}
++		for(uint8_t j = 0; j < GYRO_N_GM; ++j)
++		{
++			MAT_SEL(self->F_buf, GYRO_GM_IDX + j, GYRO_GM_IDX + j, STATE_SPACE_DIM) = gm_phi[j];
++		}
++
+ 		// end of Jacobian
+ 
+ 
+@@ -420,22 +474,31 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 			MAT_SEL(self->Q_buf, j+3, j+3, STATE_SPACE_DIM)	 	= sa2_dt2;
+ 		}
+ 
+-		float32_t sg2_dt2_by4 = SG2 * dt*dt * 0.25;
+-
+-		for(uint8_t i=6; i < 10; ++i)
++		/* Gyro white noise through the kinematics, (dt/2)^2 Xi diag(R) Xi', then the bias random
++		 * walk and the Gauss-Markov terms of the gyro error model */
++		if(!self->still)
+ 		{
+-			for(uint8_t j=6; j < 10; ++j)
++			for(uint8_t i = 0; i < 4; ++i)
+ 			{
+-				if(i==j)
+-				{
+-					MAT_SEL(self->Q_buf, i, j, STATE_SPACE_DIM)	= sg2_dt2_by4 * (1 - q[i-6]*q[i-6]);
+-				}
+-				else
++				for(uint8_t j = 0; j < 4; ++j)
+ 				{
+-					MAT_SEL(self->Q_buf, i, j, STATE_SPACE_DIM)	= sg2_dt2_by4 * (-q[i-6]*q[j-6]);
++					float32_t s = 0.0f;
++					for(uint8_t a = 0; a < 3; ++a)
++					{
++						s += xi[i][a] * gyro_model.R[a] * xi[j][a];
++					}
++					MAT_SEL(self->Q_buf, 6 + i, 6 + j, STATE_SPACE_DIM) = dt_by_2 * dt_by_2 * s;
+ 				}
+ 			}
+ 		}
++		for(uint8_t a = 0; a < 3; ++a)
++		{
++			MAT_SEL(self->Q_buf, GYRO_BIAS_IDX + a, GYRO_BIAS_IDX + a, STATE_SPACE_DIM) = gyro_model.rw[a] * dt;
++		}
++		for(uint8_t j = 0; j < GYRO_N_GM; ++j)
++		{
++			MAT_SEL(self->Q_buf, GYRO_GM_IDX + j, GYRO_GM_IDX + j, STATE_SPACE_DIM) = gyro_model.gm_var[j] * (1.0f - gm_phi[j] * gm_phi[j]);
++		}
+ 		//end of process noise covariance Q
+ 
+ 
+@@ -458,6 +521,10 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 		self->last_gyro[0] = input->val.un.gyroscope.x;
+ 		self->last_gyro[1] = -input->val.un.gyroscope.y; /* BNO086 axes to FRD */
+ 		self->last_gyro[2] = -input->val.un.gyroscope.z;
++		if(self->still)
++		{
++			correct_zero_rate(self);
++		}
+ 	}
+ 
+ 
+@@ -519,6 +586,70 @@ static void correct_impl(ekf_if_t* self, gnss_msg_t* measurement)
+ }
+ 
+ 
++/* A gyro sample taken while the body is known not to rotate reads only its errors, b + E g
++ * and white noise, so H = [0 I E] and the noise is the white noise of the model. */
++static void correct_zero_rate(ekf_if_t *self)
++{
++	const gyro_model_t *m = self->gyro_model;
++	float32_t H[3][STATE_SPACE_DIM], PH_T[STATE_SPACE_DIM][3], K[STATE_SPACE_DIM][3], r[3];
++	float32_t S_buf[9], S_inv_buf[9];
++	arm_matrix_instance_f32 S, S_inv;
++
++	memset(H, 0, sizeof(H));
++	for(uint8_t a = 0; a < 3; ++a)
++	{
++		H[a][GYRO_BIAS_IDX + a] = 1.0f;
++		r[a] = self->last_gyro[a] - self->X_buf[GYRO_BIAS_IDX + a];
++	}
++	for(uint8_t j = 0; j < GYRO_N_GM; ++j)
++	{
++		H[m->gm_axis[j]][GYRO_GM_IDX + j] = 1.0f;
++		r[m->gm_axis[j]] -= self->X_buf[GYRO_GM_IDX + j];
++	}
++	for(uint8_t i = 0; i < STATE_SPACE_DIM; ++i)
++	{
++		for(uint8_t a = 0; a < 3; ++a)
++		{
++			float32_t s = 0.0f;
++			for(uint8_t k = 0; k < STATE_SPACE_DIM; ++k)
++			{
++				s += MAT_SEL(self->P_buf, i, k, STATE_SPACE_DIM) * H[a][k];
++			}
++			PH_T[i][a] = s;
++		}
++	}
++	for(uint8_t a = 0; a < 3; ++a)
++	{
++		for(uint8_t b = 0; b < 3; ++b)
++		{
++			float32_t s = (a == b) ? m->R[a] : 0.0f;
++			for(uint8_t k = 0; k < STATE_SPACE_DIM; ++k)
++			{
++				s += H[a][k] * PH_T[k][b];
++			}
++			S_buf[3 * a + b] = s;
++		}
++	}
++	arm_mat_init_f32(&S, 3, 3, S_buf);
++	arm_mat_init_f32(&S_inv, 3, 3, S_inv_buf);
++	arm_mat_inverse_f32(&S, &S_inv);
++	for(uint8_t i = 0; i < STATE_SPACE_DIM; ++i)
++	{
++		for(uint8_t a = 0; a < 3; ++a)
++		{
++			K[i][a] = PH_T[i][0] * S_inv_buf[a] + PH_T[i][1] * S_inv_buf[3 + a] + PH_T[i][2] * S_inv_buf[6 + a];
++		}
++		self->X_buf[i] += K[i][0] * r[0] + K[i][1] * r[1] + K[i][2] * r[2];
++	}
++	for(uint8_t i = 0; i < STATE_SPACE_DIM; ++i)
++	{
++		for(uint8_t j = 0; j < STATE_SPACE_DIM; ++j)
++		{
++			MAT_SEL(self->P_buf, i, j, STATE_SPACE_DIM) -= K[i][0] * PH_T[j][0] + K[i][1] * PH_T[j][1] + K[i][2] * PH_T[j][2];
++		}
++	}
++}
++
+ static void compute_NED_impl(ekf_if_t *self)
+ {
+ 	float32_t a_xyz[3] = {0.0, 0.0, 0.0};

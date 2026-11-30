@@ -1,0 +1,198 @@
+diff --git a/Core/Src/ekf_imp.c b/Core/Src/ekf_imp.c
+index 3d3850c..d38392f 100644
+--- a/Core/Src/ekf_imp.c
++++ b/Core/Src/ekf_imp.c
+@@ -8,6 +8,13 @@
+ 
+ #include <hal_tim6.h>
+ 
++#ifndef EKF_TILT_SD_DEG
++#define EKF_TILT_SD_DEG (1.0) /* [deg] what the levelling knows of the tilt */
++#endif
++#ifndef EKF_YAW_SD_DEG
++#define EKF_YAW_SD_DEG (5.0) /* [deg] what the user-defined yaw is known to */
++#endif
++
+ #define IDX(row, col, ncols) ((row) * (ncols) + (col))
+ #define MAT_SEL(P, row, col, ncols) ((P)[IDX(row, col, ncols)])
+ 
+@@ -131,7 +138,10 @@ static void ekf_init(ekf_if_t* self, double_t user_defined_yaw)
+ 	arm_mat_init_f32(&self->K_residual, STATE_SPACE_DIM,       1, self->K_residual_buf); // 10x1
+ 	arm_mat_init_f32(&self->X_plus_K_residual, STATE_SPACE_DIM,       1, self->X_plus_K_residual_buf); // 10x1
+ 
+-	arm_fill_f32(0.1f, self->P_buf, STATE_SPACE_DIM * STATE_SPACE_DIM);
++	for(uint8_t i = 0; i < STATE_SPACE_DIM; ++i)
++	{
++		MAT_SEL(self->P_buf, i, i, STATE_SPACE_DIM) = 0.1f;
++	}
+ 
+ 	for(uint8_t i = 0; i < MEASUREMENT_SPACE_DIM; ++i)
+ 	{
+@@ -194,7 +204,7 @@ static void set_initial_quaternion_from_gravity(ekf_if_t* self, float32_t* a_xyz
+ 	a_xyz[2] = a_xyz[2] / a_xyz_norm;
+ 
+ 
+-	double_t asin_arg = -(a_xyz[0]);
++	double_t asin_arg = a_xyz[0]; /* FRD gravity is (-ax, ay, az) of the BNO086 sample */
+ 	if(asin_arg >  1.0) asin_arg =  1.0;
+ 	if(asin_arg < -1.0) asin_arg = -1.0;
+ 
+@@ -218,6 +228,40 @@ static void set_initial_quaternion_from_gravity(ekf_if_t* self, float32_t* a_xyz
+ 
+ 	arm_quaternion_normalize_f32(q_0, &(self->X_buf[6]), 1);
+ 
++	/* The attitude covariance holds what the levelling and the yaw know: EKF_TILT_SD_DEG about NED's
++	 * horizontal axes, EKF_YAW_SD_DEG about its vertical. The body-frame error is R' times the NED one,
++	 * and the quaternion's is Xi(q) dtheta / 2, so no variance lies along q, which normalization removes. */
++	const float32_t *q = &self->X_buf[6];
++	const double_t t2 = pow(EKF_TILT_SD_DEG * M_PI / 180.0, 2), y2 = pow(EKF_YAW_SD_DEG * M_PI / 180.0, 2);
++	const double_t sd2[3] = {t2, t2, y2};
++	const double_t R[3][3] = {{1 - 2*(q[2]*q[2] + q[3]*q[3]), 2*(q[1]*q[2] - q[0]*q[3]), 2*(q[1]*q[3] + q[0]*q[2])},
++	                          {2*(q[1]*q[2] + q[0]*q[3]), 1 - 2*(q[1]*q[1] + q[3]*q[3]), 2*(q[2]*q[3] - q[0]*q[1])},
++	                          {2*(q[1]*q[3] - q[0]*q[2]), 2*(q[2]*q[3] + q[0]*q[1]), 1 - 2*(q[1]*q[1] + q[2]*q[2])}};
++	const double_t xi[4][3] = {{-q[1], -q[2], -q[3]}, {q[0], -q[3], q[2]}, {q[3], q[0], -q[1]}, {-q[2], q[1], q[0]}};
++	double_t Pb[3][3];
++	for(uint8_t a = 0; a < 3; ++a)
++	{
++		for(uint8_t b = 0; b < 3; ++b)
++		{
++			Pb[a][b] = R[0][a] * sd2[0] * R[0][b] + R[1][a] * sd2[1] * R[1][b] + R[2][a] * sd2[2] * R[2][b];
++		}
++	}
++	for(uint8_t i = 0; i < 4; ++i)
++	{
++		for(uint8_t j = 0; j < 4; ++j)
++		{
++			double_t v = 0.0;
++			for(uint8_t a = 0; a < 3; ++a)
++			{
++				for(uint8_t b = 0; b < 3; ++b)
++				{
++					v += xi[i][a] * Pb[a][b] * xi[j][b];
++				}
++			}
++			MAT_SEL(self->P_buf, 6 + i, 6 + j, STATE_SPACE_DIM) = (float32_t)(0.25 * v);
++		}
++	}
++
+ }
+ 
+ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+@@ -237,8 +281,8 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 		float32_t q[4];
+ 
+ 		ax = input->val.un.accelerometer.x;
+-		ay = input->val.un.accelerometer.y;
+-		az = input->val.un.accelerometer.z;
++		ay = -input->val.un.accelerometer.y; /* BNO086 axes (x right, y forward, z up) to FRD */
++		az = -input->val.un.accelerometer.z;
+ 
+ 		wx = self->last_gyro[0];
+ 		wy = self->last_gyro[1];
+@@ -249,10 +293,10 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 		q[2] = self->X_buf[8];
+ 		q[3] = self->X_buf[9];
+ 
+-		an = (ax * (-1 + (2 * (q[0]*q[0] + q[1]*q[1])))) + (ay * (2 * (q[1]*q[2] + q[0]*q[3]))) + (az * (2 * (q[1]*q[3] - q[0]*q[2])));
+-		ae = (ax * (2 * (q[1]*q[2] - q[0]*q[3]))) + (ay * (-1 + (2 * (q[0]*q[0] + q[2]*q[2])))) + (az * (2 * (q[2]*q[3] + q[0]*q[1])));
+-		ad = (ax * (2 * (q[1]*q[3] + q[0]*q[2]))) + (ay * (2 * (q[2]*q[3] - q[0]*q[1]))) + (az * (-1 + (2 * (q[0]*q[0] + q[3]*q[3]))));
+-		ad = ad - GRAVITY;
++		an = (ax * (-1 + (2 * (q[0]*q[0] + q[1]*q[1])))) + (ay * (2 * (q[1]*q[2] - q[0]*q[3]))) + (az * (2 * (q[1]*q[3] + q[0]*q[2])));
++		ae = (ax * (2 * (q[1]*q[2] + q[0]*q[3]))) + (ay * (-1 + (2 * (q[0]*q[0] + q[2]*q[2])))) + (az * (2 * (q[2]*q[3] - q[0]*q[1])));
++		ad = (ax * (2 * (q[1]*q[3] - q[0]*q[2]))) + (ay * (2 * (q[2]*q[3] + q[0]*q[1]))) + (az * (-1 + (2 * (q[0]*q[0] + q[3]*q[3]))));
++		ad = ad + GRAVITY; /* specific force plus gravity, NED down positive */
+ 
+ 
+ 		// P_NED
+@@ -283,19 +327,19 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 		MAT_SEL(self->F_buf, 1, 4, STATE_SPACE_DIM) = dt;
+ 		MAT_SEL(self->F_buf, 2, 5, STATE_SPACE_DIM) = dt;
+ 
+-		float32_t dan_dq0 = (4*q[0]*ax + 2*q[3]*ay -2*q[2]*az);
++		float32_t dan_dq0 = (4*q[0]*ax - 2*q[3]*ay + 2*q[2]*az);
+ 		float32_t dan_dq1 = (4*q[1]*ax + 2*q[2]*ay + 2*q[3]*az);
+-		float32_t dan_dq2 = (2*q[1]*ay - 2*q[0]*az);
+-		float32_t dan_dq3 = (2*q[0]*ay + 2*q[1]*az);
++		float32_t dan_dq2 = (2*q[1]*ay + 2*q[0]*az);
++		float32_t dan_dq3 = (-2*q[0]*ay + 2*q[1]*az);
+ 
+-		float32_t dae_dq0 = (-2*q[3]*ax + 4*q[0]*ay + 2*q[1]*az);
+-		float32_t dae_dq1 = (2*q[2]*ax + 2*q[0]*az);
++		float32_t dae_dq0 = (2*q[3]*ax + 4*q[0]*ay - 2*q[1]*az);
++		float32_t dae_dq1 = (2*q[2]*ax - 2*q[0]*az);
+ 		float32_t dae_dq2 = (2*q[1]*ax + 4*q[2]*ay + 2*q[3]*az);
+-		float32_t dae_dq3 = (-2*q[0]*ax + 2*q[2]*az);
++		float32_t dae_dq3 = (2*q[0]*ax + 2*q[2]*az);
+ 
+-		float32_t dad_dq0 = (2*q[2]*ax -2*q[1]*ay + 4*q[0]*az);
+-		float32_t dad_dq1 = (2*q[3]*ax -2*q[0]*ay);
+-		float32_t dad_dq2 = (2*q[0]*ax  + 2*q[3]*ay);
++		float32_t dad_dq0 = (-2*q[2]*ax + 2*q[1]*ay + 4*q[0]*az);
++		float32_t dad_dq1 = (2*q[3]*ax + 2*q[0]*ay);
++		float32_t dad_dq2 = (-2*q[0]*ax + 2*q[3]*ay);
+ 		float32_t dad_dq3 = (2*q[1]*ax + 2*q[2]*ay + 4*q[3]*az);
+ 
+ 		// start Jacobian
+@@ -321,22 +365,22 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 
+ 
+ 		// dvN_dq
+-		MAT_SEL(self->F_buf, 3, 6, STATE_SPACE_DIM) = dt_by_2 * dan_dq0;
+-		MAT_SEL(self->F_buf, 3, 7, STATE_SPACE_DIM) = dt_by_2 * dan_dq1;
+-		MAT_SEL(self->F_buf, 3, 8, STATE_SPACE_DIM) = dt_by_2 * dan_dq2;
+-		MAT_SEL(self->F_buf, 3, 9, STATE_SPACE_DIM) = dt_by_2 * dan_dq3;
++		MAT_SEL(self->F_buf, 3, 6, STATE_SPACE_DIM) = dt * dan_dq0;
++		MAT_SEL(self->F_buf, 3, 7, STATE_SPACE_DIM) = dt * dan_dq1;
++		MAT_SEL(self->F_buf, 3, 8, STATE_SPACE_DIM) = dt * dan_dq2;
++		MAT_SEL(self->F_buf, 3, 9, STATE_SPACE_DIM) = dt * dan_dq3;
+ 
+ 		// dvE_dq
+-		MAT_SEL(self->F_buf, 4, 6, STATE_SPACE_DIM) = dt_by_2 * dae_dq0;
+-		MAT_SEL(self->F_buf, 4, 7, STATE_SPACE_DIM) = dt_by_2 * dae_dq1;
+-		MAT_SEL(self->F_buf, 4, 8, STATE_SPACE_DIM) = dt_by_2 * dae_dq2;
+-		MAT_SEL(self->F_buf, 4, 9, STATE_SPACE_DIM) = dt_by_2 * dae_dq3;
++		MAT_SEL(self->F_buf, 4, 6, STATE_SPACE_DIM) = dt * dae_dq0;
++		MAT_SEL(self->F_buf, 4, 7, STATE_SPACE_DIM) = dt * dae_dq1;
++		MAT_SEL(self->F_buf, 4, 8, STATE_SPACE_DIM) = dt * dae_dq2;
++		MAT_SEL(self->F_buf, 4, 9, STATE_SPACE_DIM) = dt * dae_dq3;
+ 
+ 		// dvD_dq
+-		MAT_SEL(self->F_buf, 5, 6, STATE_SPACE_DIM) = dt_by_2 * dad_dq0;
+-		MAT_SEL(self->F_buf, 5, 7, STATE_SPACE_DIM) = dt_by_2 * dad_dq1;
+-		MAT_SEL(self->F_buf, 5, 8, STATE_SPACE_DIM) = dt_by_2 * dad_dq2;
+-		MAT_SEL(self->F_buf, 5, 9, STATE_SPACE_DIM) = dt_by_2 * dad_dq3;
++		MAT_SEL(self->F_buf, 5, 6, STATE_SPACE_DIM) = dt * dad_dq0;
++		MAT_SEL(self->F_buf, 5, 7, STATE_SPACE_DIM) = dt * dad_dq1;
++		MAT_SEL(self->F_buf, 5, 8, STATE_SPACE_DIM) = dt * dad_dq2;
++		MAT_SEL(self->F_buf, 5, 9, STATE_SPACE_DIM) = dt * dad_dq3;
+ 
+ 
+ 		// dq0_dq
+@@ -412,8 +456,8 @@ static void predict_impl(ekf_if_t* self, imu_msg_t* input)
+ 	else if(SH2_GYROSCOPE_CALIBRATED == input->val.sensorId)
+ 	{
+ 		self->last_gyro[0] = input->val.un.gyroscope.x;
+-		self->last_gyro[1] = input->val.un.gyroscope.y;
+-		self->last_gyro[2] = input->val.un.gyroscope.z;
++		self->last_gyro[1] = -input->val.un.gyroscope.y; /* BNO086 axes to FRD */
++		self->last_gyro[2] = -input->val.un.gyroscope.z;
+ 	}
+ 
+ 
+@@ -495,12 +539,14 @@ static void compute_NED_impl(ekf_if_t *self)
+ 			else if(SH2_GYROSCOPE_CALIBRATED == m_msg.val.sensorId) /* start updating the angular velocity */
+ 			{
+ 				self->last_gyro[0] = m_msg.val.un.gyroscope.x;
+-				self->last_gyro[1] = m_msg.val.un.gyroscope.y;
+-				self->last_gyro[2] = m_msg.val.un.gyroscope.z;
++				self->last_gyro[1] = -m_msg.val.un.gyroscope.y; /* BNO086 axes to FRD */
++				self->last_gyro[2] = -m_msg.val.un.gyroscope.z;
+ 			}
+ 		}
+ 	}
+ 
++	self->t_us = m_msg.timestamp_us; /* the first prediction steps from here, not from boot */
++
+ 	// we have the average a_xyz here
+ 	set_initial_quaternion_from_gravity(&ekf, a_xyz);
+ 

@@ -1,3 +1,9 @@
 [submodule "external/simts"]
 	path = external/simts
 	url = https://github.com/SMAC-Group/simts.git
+# Using the bachelor's thesis of my orange headed friend for ekf algo demonstration:
+# https://gitlab.com/tu-sofia010/stm32_ekf
+[submodule "external/stm32_ekf"]
+	path = external/stm32_ekf
+	url = https://gitlab.com/tu-sofia010/stm32_ekf.git
+	branch = test
