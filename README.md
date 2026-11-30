@@ -20,9 +20,9 @@ TIM6 ticks at 1 kHz and triggers both DAC channels and an ADC2 scan of both on t
 
 1. **Emulated IMU.** The DAC generates a constant level and the same level with a known IMU noise model added: white noise, two Gauss-Markov processes, and a random walk, at the levels of an LSM6DS3TR-C gyro. The ADC samples both and streams them to MATLAB, where GMWM has to recover the model.
 2. **Stream the IMU.** Firmware for the XIAO that reads the LSM6DS3TR-C's raw gyro, accelerometer, and temperature and streams them to the PC over USB.
-3. **Real IMU data.** Record long, static IMU logs and fit GMWM models to each gyro axis. Extend the analysis to the accelerometer.
-4. **Kalman calibration.** Use the fitted noise model to track gyro bias. Start with stationary replay, then test during motion.
-5. **Compare.** Compare IMUs and calibration methods, such as GMWM against the Allan variance.
+3. **Real IMU data.** Long static logs from the XIAO, GMWM fitted to each gyro axis (E01 to E04), and its drift prediction checked on a second log (E05). The accelerometer has no GMWM model yet.
+4. **Kalman filters.** The fitted model as filter states: a gyro bias tracker (E06, E07), an attitude EKF (E08), and an existing INS/GNSS EKF flown on an emulated hop (E09).
+5. **Compare.** GMWM against the Allan-variance and datasheet models, tested as Stebler et al. (2014) and Zhao & Zhao (2023) test them (E10 to E12).
 
 ## Gyro experiments
 
@@ -76,6 +76,7 @@ E10 to E12 compare the models the way Stebler et al. (2014) and Zhao & Zhao (202
 │   ├── ins_ekf/                      builds and replays firmware/ins_ekf; writes its gyro model; emulates a hop
 │   ├── read_packets.m                reads the stream
 │   ├── emulated_imu.m                fits GMWM to the emulated IMU: recorded or simulated
+│   ├── imu_noise.m                   records a short static log from the XIAO and plots its noise
 │   ├── read_imu_log.m                reads an IMU log from gmwm record
 │   └── view_imu_log.m                plots an IMU log and its wavelet variance
 ├── experiments/                      one folder per experiment: question, config, script, outputs
@@ -88,6 +89,7 @@ E10 to E12 compare the models the way Stebler et al. (2014) and Zhao & Zhao (202
 │   └── stm32_ekf/                    submodule: the INS/GNSS EKF that E09 and E12 patch and fly
 ├── tools/
 │   └── gmwm/                         Python CLI: build and flash the Nucleo; monitor and record either board
+├── presentation/                     lecture on wavelets and GMWM (PDF, in Bulgarian)
 ├── assets/
 └── .githooks/
 ```
@@ -210,6 +212,10 @@ matlab -batch "runtests('matlab/mekf/tests')"
 ```
 
 They take under a minute and need the Navigation or Sensor Fusion and Tracking Toolbox for MATLAB's `quaternion` class. They check the filter against references that share none of its code: the quaternion class, exact nonlinear propagation, and finite differences. Monte Carlo runs on data simulated from the filter's own model check that its errors match its covariance. On the same data, a filter built from the datasheet's noise model must fail that check.
+
+## Lecture
+
+[presentation/wavelets-gmwm.pdf](presentation/wavelets-gmwm.pdf) is a lecture in Bulgarian on wavelet analysis and GMWM, for identifying the stochastic error model of a MEMS gyroscope.
 
 ## Code style
 
