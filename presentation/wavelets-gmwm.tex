@@ -1,0 +1,132 @@
+% !TeX program = xelatex
+% Compile from this directory with xelatex wavelets-gmwm.tex (twice).
+\documentclass[aspectratio=169,10pt]{beamer}
+\geometry{paperwidth=662.069bp,paperheight=372.414bp}
+\usefonttheme{professionalfonts}
+\usefonttheme{serif}
+\usepackage[no-math]{fontspec}
+\setmainfont{Arimo}[Extension=.ttf,UprightFont=*-Regular,BoldFont=*-Bold,
+  ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+\setmonofont{DejaVuSansMono}[Extension=.ttf,BoldFont=*-Bold]
+\usepackage{polyglossia}
+\setdefaultlanguage{bulgarian}
+\setotherlanguage{english}
+\newfontfamily\cyrillicfont{Arimo}[Extension=.ttf,UprightFont=*-Regular,
+  BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+\setcounter{tocdepth}{1}
+
+\usepackage{amsmath,amssymb,bm,mathtools,icomma}
+\DeclareMathSizes{10}{10.8}{7.6}{5.6}
+\DeclareMathSizes{8.6}{9.3}{6.6}{5}
+\DeclareMathSizes{12}{13}{9}{6.6}
+\DeclareMathSizes{15}{16.2}{11}{8}
+\usepackage{array,booktabs,enumitem,listings}
+\usepackage{tikz,pgfplots}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,fit}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+\graphicspath{{figures/}}
+
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{mut}{HTML}{5C5C5C}
+\definecolor{acc}{HTML}{1D4F91}
+\definecolor{acc2}{HTML}{B85410}
+\definecolor{cWN}{HTML}{2A78D6}
+\definecolor{cQN}{HTML}{EB6834}
+\definecolor{cRW}{HTML}{1BAF7A}
+\definecolor{cDR}{HTML}{EDA100}
+\definecolor{cGM}{HTML}{E87BA4}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{frametitle}{}
+\setbeameroption{hide notes}
+% Change hide notes to show notes to print the original speaker notes.
+
+\newlist{deckitemize}{itemize}{1}
+\newlist{deckenumerate}{enumerate}{1}
+\setlist[deckitemize,deckenumerate]{nosep,leftmargin=1.1em,itemsep=0.35em}
+\setlist[deckitemize]{label=\textcolor{mut}{\raisebox{0.15ex}{\small$\bullet$}}}
+\setlist[deckenumerate]{label=\arabic*.}
+\lstset{
+  language=Matlab,
+  basicstyle=\ttfamily\fontsize{8.4}{11.2}\selectfont,
+  keywordstyle=\color[HTML]{0E00FF},
+  commentstyle=\color[HTML]{228B22},
+  stringstyle=\color[HTML]{A709F5},
+  numbers=left,
+  numberstyle=\color{mut}\fontsize{8}{11.2}\selectfont,
+  numbersep=8pt, columns=fixed, keepspaces=true,
+  upquote=true, showstringspaces=false
+}
+% Let listings tokenize Cyrillic comments as Unicode text in XeLaTeX.
+\makeatletter
+\begingroup
+\catcode0=12
+\lst@AddToHook{SelectCharTable}{%
+  \lst@CCECUse \lst@ProcessLetter
+    АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЬЮЯ
+    абвгдежзийклмнопрстуфхцчшщъьюяѝ^^00}
+\endgroup
+\makeatother
+
+\newcommand{\E}{\operatorname{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\iu}{\mathrm{i}}
+\newcommand{\e}{\mathrm{e}}
+\newcommand{\hl}[1]{\textcolor{acc}{#1}}
+\newcommand{\hb}[1]{\textcolor{acc2}{#1}}
+
+% The artifact uses a 1920 by 1080 canvas. Positions are measured from its top left.
+\newlength{\deckunit}
+\setlength{\deckunit}{0.3448276bp}
+\newsavebox{\decktextbox}
+\newsavebox{\deckdiagrambox}
+\newcommand{\DeckAt}[3]{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north west,inner sep=0pt,outer sep=0pt]
+      at ([xshift=#1\deckunit,yshift=-#2\deckunit]current page.north west) {#3};
+  \end{tikzpicture}%
+  \ignorespaces
+}
+\newcommand{\DeckHeading}[1]{%
+  \frametitle{#1}%
+  \DeckAt{88}{51}{\fontsize{15.23}{17.5}\selectfont\bfseries #1}%
+  \DeckAt{1700}{1028}{\makebox[150\deckunit][r]{%
+    \fontsize{8.3}{10}\selectfont\color{mut}\insertframenumber}}%
+}
+
+% Text uses the source minipage width in TeX points and a maximum height in canvas units.
+\newcommand{\DeckText}[5]{%
+  \sbox{\decktextbox}{%
+    \begin{minipage}[t]{#3pt}
+      \linespread{1.12}\normalsize\raggedright
+      \setlength{\parskip}{0pt}%
+      #5\par
+    \end{minipage}}%
+  \ifdim\dimexpr\ht\decktextbox+\dp\decktextbox\relax>#4\deckunit
+    \DeckAt{#1}{#2}{\resizebox*{!}{#4\deckunit}{\usebox{\decktextbox}}}%
+  \else
+    \DeckAt{#1}{#2}{\usebox{\decktextbox}}%
+  \fi
+}
+\newcommand{\DeckFigure}[5]{%
+  \DeckAt{#1}{#2}{\includegraphics[width=#3\deckunit,height=#4\deckunit,keepaspectratio]{#5}}%
+}
+\newcommand{\DeckDiagram}[5]{%
+  \sbox{\deckdiagrambox}{\input{#5}}%
+  \DeckAt{#1}{#2}{\resizebox*{#3\deckunit}{#4\deckunit}{\usebox{\deckdiagrambox}}}%
+}
+
+\title{Уейвлет анализ и обобщен метод на уейвлет моментите (GMWM)}
+\subtitle{Идентификация на стохастичния модел на грешките на MEMS жироскоп}
+\author{Владислав Атанасов}
+\institute{Технически университет – София · магистърска програма
+  „Автоматика, информационна и управляваща техника“}
+
+\begin{document}
+\input{slides.tex}
+\end{document}
