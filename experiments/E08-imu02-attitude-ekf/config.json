@@ -1,0 +1,17 @@
+{
+  "status": "draft",
+  "method": "Attitude EKF, GMWM against datasheet gyro model",
+  "dataset": "imu_static_02",
+  "window_h": [3.462222222222222, 5.016666666666667],
+  "sensor": "gyro",
+  "sample_rate_hz": 104,
+  "motion_limit_mg": 1.5,
+  "startup_s": 60,
+  "update_s": 10,
+  "horizons_s": [10, 60, 300],
+  "initial_tilt_sd_deg": 1,
+  "initial_heading_sd_deg": 1,
+  "initial_bias_sd_dps": 1,
+  "datasheet_noise_mdps_sqrt_hz": 5,
+  "accel_noise_ug_sqrt_hz": 90
+}

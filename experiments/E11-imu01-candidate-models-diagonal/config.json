@@ -1,0 +1,14 @@
+{
+  "status": "draft",
+  "method": "Nested GMWM models (diagonal weights, as E01) and the Allan-variance model, checked against simulations (Stebler et al. 2014, Sec. V)",
+  "dataset": "imu_static_01",
+  "window_h": [
+    2.8,
+    9.5
+  ],
+  "sensor": "gyro",
+  "simulations": 20,
+  "datasheet_noise_mdps_sqrt_hz": 5,
+  "seed": 2014,
+  "workers": 4
+}

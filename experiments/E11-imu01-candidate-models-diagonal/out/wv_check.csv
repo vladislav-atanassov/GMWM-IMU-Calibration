@@ -1,0 +1,16 @@
+sensor,axis,model,data,scales,inside_simulations,model_inside_ci,max_log10_ratio
+gyro,x,gmwm_0gm,fit,19,2,1,1.262717082
+gyro,x,gmwm_1gm,fit,19,2,4,0.5273846949
+gyro,x,gmwm_2gm,fit,19,10,10,0.4924717173
+gyro,x,allan_variance,fit,19,3,6,0.7567919125
+gyro,x,datasheet,fit,19,0,0,2.590578546
+gyro,y,gmwm_0gm,fit,19,1,2,0.8944740813
+gyro,y,gmwm_1gm,fit,19,2,3,0.8585854338
+gyro,y,gmwm_2gm,fit,19,7,7,0.4186226047
+gyro,y,allan_variance,fit,19,3,3,0.8065181421
+gyro,y,datasheet,fit,19,1,1,2.649483523
+gyro,z,gmwm_0gm,fit,19,2,1,1.016079868
+gyro,z,gmwm_1gm,fit,19,1,1,0.9642335775
+gyro,z,gmwm_2gm,fit,19,3,5,0.4369200475
+gyro,z,allan_variance,fit,19,4,4,0.6314810871
+gyro,z,datasheet,fit,19,0,0,2.553908439

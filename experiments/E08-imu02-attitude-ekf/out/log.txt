@@ -1,0 +1,18 @@
+Window 12464-18060 s, 93.27 min, peak within-second acceleration RMS 1.175 mg
+datasheet gyro model: 0 Gauss-Markov states, white noise 36.1 36.1 36.1  mdps per sample, random walk 0.000 0.000 0.000  mdps/sqrt(s)
+gmwm      gyro model: 6 Gauss-Markov states, white noise 25.2 0.0 0.0  mdps per sample, random walk 0.060 0.088 0.105  mdps/sqrt(s)
+ 10 s, datasheet: mean NEES of the accrued rotation 11.15 (3 if consistent); mean NIS accel 1.02 (2), zero-rate 1.38 (3)
+ 10 s, gmwm     : mean NEES of the accrued rotation 3.19 (3 if consistent); mean NIS accel 1.01 (2), zero-rate 3.31 (3)
+  x: RMSE datasheet 0.0052, GMWM 0.0040 deg; predicted SD 0.0037, 0.0041; 95% coverage 83%, 95%
+  y: RMSE datasheet 0.0050, GMWM 0.0041 deg; predicted SD 0.0037, 0.0036; 95% coverage 83%, 93%
+  z: RMSE datasheet 0.0304, GMWM 0.0205 deg; predicted SD 0.0113, 0.0207; 95% coverage 53%, 94%
+ 60 s, datasheet: mean NEES of the accrued rotation 32.78 (3 if consistent); mean NIS accel 1.03 (2), zero-rate 1.39 (3)
+ 60 s, gmwm     : mean NEES of the accrued rotation 4.52 (3 if consistent); mean NIS accel 1.01 (2), zero-rate 3.34 (3)
+  x: RMSE datasheet 0.0063, GMWM 0.0062 deg; predicted SD 0.0038, 0.0048; 95% coverage 73%, 85%
+  y: RMSE datasheet 0.0077, GMWM 0.0054 deg; predicted SD 0.0038, 0.0044; 95% coverage 66%, 90%
+  z: RMSE datasheet 0.1508, GMWM 0.0984 deg; predicted SD 0.0299, 0.1105; 95% coverage 24%, 96%
+300 s, datasheet: mean NEES of the accrued rotation 61.49 (3 if consistent); mean NIS accel 1.03 (2), zero-rate 1.37 (3)
+300 s, gmwm     : mean NEES of the accrued rotation 7.81 (3 if consistent); mean NIS accel 1.01 (2), zero-rate 3.32 (3)
+  x: RMSE datasheet 0.0164, GMWM 0.0151 deg; predicted SD 0.0045, 0.0147; 95% coverage 53%, 88%
+  y: RMSE datasheet 0.0191, GMWM 0.0160 deg; predicted SD 0.0045, 0.0143; 95% coverage 35%, 88%
+  z: RMSE datasheet 0.7210, GMWM 0.6488 deg; predicted SD 0.1106, 0.6227; 95% coverage 35%, 94%

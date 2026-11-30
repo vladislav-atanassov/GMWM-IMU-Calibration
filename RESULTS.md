@@ -170,3 +170,213 @@ Endpoint angle RMSE in degrees. Positive reduction favors GMWM over the lowest-R
 [Per-trial angle errors](experiments/E07-imu02-long-window-bias-correction/out/correction_trials.csv)
 
 ![Gyro correction comparison](experiments/E07-imu02-long-window-bias-correction/out/gyro_correction.png)
+
+## E08 attitude filter on imu_static_02, 3.46222 to 5.01667 h
+
+Rotation accrued between zero-rate references, in degrees, by the same filter with each gyro model. Predicted SD is the filter's own. A consistent filter's 95% intervals cover about 95% of windows. Positive reduction favors GMWM.
+[Experiment setup](experiments/E08-imu02-attitude-ekf/README.md)
+
+| Axis | Horizon [s] | Trials | Datasheet RMSE | GMWM RMSE | Datasheet predicted SD | GMWM predicted SD | Datasheet 95% coverage | GMWM 95% coverage | GMWM reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| x | 10 | 276 | 0.0052 | 0.00397 | 0.00374 | 0.00412 | 83% | 95% | +23.6% |
+| y | 10 | 276 | 0.00505 | 0.00406 | 0.00374 | 0.00365 | 83% | 93% | +19.6% |
+| z | 10 | 276 | 0.0304 | 0.0205 | 0.0113 | 0.0207 | 53% | 94% | +32.4% |
+| x | 60 | 79 | 0.00626 | 0.00617 | 0.0038 | 0.0048 | 73% | 85% | +1.4% |
+| y | 60 | 79 | 0.00769 | 0.00544 | 0.00379 | 0.00437 | 66% | 90% | +29.2% |
+| z | 60 | 79 | 0.151 | 0.0984 | 0.0299 | 0.111 | 24% | 96% | +34.7% |
+| x | 300 | 17 | 0.0164 | 0.0151 | 0.0045 | 0.0147 | 53% | 88% | +8.0% |
+| y | 300 | 17 | 0.0191 | 0.016 | 0.00447 | 0.0143 | 35% | 88% | +16.3% |
+| z | 300 | 17 | 0.721 | 0.649 | 0.111 | 0.623 | 35% | 94% | +10.0% |
+
+[Per-window rotations and predicted SDs](experiments/E08-imu02-attitude-ekf/out/attitude_trials.csv)
+
+![Accrued rotation against time without reference](experiments/E08-imu02-attitude-ekf/out/attitude.png)
+
+![Each window's rotation about z with its 95% interval](experiments/E08-imu02-attitude-ekf/out/attitude_trials.png)
+
+## E09 navigation filter on an emulated flight with the errors of imu_static_02, 3.46222 to 5.01667 h
+
+RMSE of each variant of the filter against the emulated truth, over the flight and at the end of the GNSS outage. Predicted SD is the filter's own; coverage is the share of samples inside its 95% region (chi-squared on the quantity's dimensions). A consistent filter covers about 95%.
+[Experiment setup](experiments/E09-imu02-ins-ekf-hop/README.md)
+
+| Quantity | Segment | Variant | Samples | RMSE | Predicted SD | 95% coverage |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| horizontal_position_m | flight | original | 6000 | 81 | 8.43 | 64% |
+| horizontal_position_m | outage_end | original | 20 | 445 | 41.9 | 0% |
+| vertical_position_m | flight | original | 6000 | 61.9 | 1.12 | 20% |
+| vertical_position_m | outage_end | original | 20 | 422 | 5.19 | 0% |
+| velocity_mps | flight | original | 6000 | 16.2 | 0.775 | 25% |
+| velocity_mps | outage_end | original | 20 | 89.6 | 2.93 | 0% |
+| tilt_deg | flight | original | 6000 | 5.27 | 0.962 | 10% |
+| tilt_deg | outage_end | original | 20 | 6.99 | 2.29 | 0% |
+| roll_deg | flight | original | 6000 | 72 | 2.24 | 5% |
+| roll_deg | outage_end | original | 20 | 42.6 | 3.3 | 5% |
+| horizontal_position_m | flight | fixed | 6000 | 14 | 16 | 95% |
+| horizontal_position_m | outage_end | fixed | 20 | 73.8 | 80.7 | 100% |
+| vertical_position_m | flight | fixed | 6000 | 0.529 | 0.965 | 85% |
+| vertical_position_m | outage_end | fixed | 20 | 1.74 | 4.2 | 100% |
+| velocity_mps | flight | fixed | 6000 | 1.39 | 1.5 | 99% |
+| velocity_mps | outage_end | fixed | 20 | 5.75 | 5.78 | 100% |
+| tilt_deg | flight | fixed | 6000 | 0.831 | 0.868 | 93% |
+| tilt_deg | outage_end | fixed | 20 | 2.37 | 2.24 | 95% |
+| roll_deg | flight | fixed | 6000 | 9.42 | 2.69 | 51% |
+| roll_deg | outage_end | fixed | 20 | 9.85 | 3.17 | 55% |
+| horizontal_position_m | flight | datasheet | 6000 | 1.89 | 1.26 | 92% |
+| horizontal_position_m | outage_end | datasheet | 20 | 9.17 | 5.45 | 80% |
+| vertical_position_m | flight | datasheet | 6000 | 0.476 | 0.809 | 85% |
+| vertical_position_m | outage_end | datasheet | 20 | 0.912 | 3.25 | 100% |
+| velocity_mps | flight | datasheet | 6000 | 0.172 | 0.126 | 93% |
+| velocity_mps | outage_end | datasheet | 20 | 0.622 | 0.359 | 75% |
+| tilt_deg | flight | datasheet | 6000 | 0.154 | 0.0395 | 43% |
+| tilt_deg | outage_end | datasheet | 20 | 0.228 | 0.0501 | 25% |
+| roll_deg | flight | datasheet | 6000 | 0.542 | 0.613 | 93% |
+| roll_deg | outage_end | datasheet | 20 | 0.422 | 0.486 | 100% |
+| horizontal_position_m | flight | gmwm | 6000 | 1.51 | 1.88 | 95% |
+| horizontal_position_m | outage_end | gmwm | 20 | 7.21 | 8.81 | 100% |
+| vertical_position_m | flight | gmwm | 6000 | 0.478 | 0.811 | 86% |
+| vertical_position_m | outage_end | gmwm | 20 | 0.923 | 3.26 | 100% |
+| velocity_mps | flight | gmwm | 6000 | 0.135 | 0.177 | 99% |
+| velocity_mps | outage_end | gmwm | 20 | 0.488 | 0.589 | 100% |
+| tilt_deg | flight | gmwm | 6000 | 0.0763 | 0.081 | 96% |
+| tilt_deg | outage_end | gmwm | 20 | 0.195 | 0.156 | 85% |
+| roll_deg | flight | gmwm | 6000 | 0.502 | 0.644 | 96% |
+| roll_deg | outage_end | gmwm | 20 | 0.388 | 0.551 | 95% |
+
+[Per-run errors](experiments/E09-imu02-ins-ekf-hop/out/ins_trials.csv)
+
+![Errors through one run](experiments/E09-imu02-ins-ekf-hop/out/ins.png)
+
+## E10 candidate gyro models fitted on imu_static_01, 2.8 to 9.5 h
+
+Simulations: the scales where the log's Haar wavelet variance lies within the spread of 20 series simulated from the model (Stebler et al. 2014, Sec. V). In 95% CI: the scales where the model's wavelet variance lies within the log's 95% interval.
+[Experiment setup](experiments/E10-imu01-candidate-models/README.md)
+
+| Axis | Model | WN density [mdps/sqrt(Hz)] | GM terms, tc [s] / std [mdps] | RW K [mdps/sqrt(s)] | Simulations | In 95% CI |
+| --- | --- | ---: | --- | ---: | ---: | ---: |
+| x | Datasheet | 5 | none | 0 | 0 of 19 | 0 of 19 |
+| x | Allan variance | 3.49 | 1.33e+03 / 2.25 | 0 | 2 of 19 | 3 of 19 |
+| x | GMWM WN + RW | 5.26 | none | 0.486 | 0 of 19 | 0 of 19 |
+| x | GMWM WN + GM + RW | 5.27 | 4.29 / 6.69 | 0.453 | 0 of 19 | 0 of 19 |
+| x | GMWM WN + 2 GM + RW | 5.27 | 3.93 / 6.26, 78.8 / 5.82 | 0.429 | 0 of 19 | 0 of 19 |
+| y | Datasheet | 5 | none | 0 | 1 of 19 | 1 of 19 |
+| y | Allan variance | 3.23 | 166 / 1.7 | 0 | 3 of 19 | 3 of 19 |
+| y | GMWM WN + RW | 2.65 | none | 0.112 | 1 of 19 | 2 of 19 |
+| y | GMWM WN + GM + RW | 0 | 0.00538 / 20.1 | 0.161 | 1 of 19 | 1 of 19 |
+| y | GMWM WN + 2 GM + RW | 0 | 0.00534 / 20.1, 3.78 / 2.34 | 0.129 | 4 of 19 | 5 of 19 |
+| z | Datasheet | 5 | none | 0 | 0 of 19 | 0 of 19 |
+| z | Allan variance | 3.55 | 666 / 1.83 | 0 | 4 of 19 | 4 of 19 |
+| z | GMWM WN + RW | 2.79 | none | 0.212 | 0 of 19 | 0 of 19 |
+| z | GMWM WN + GM + RW | 0 | 0.0059 / 21.7 | 0.161 | 2 of 19 | 3 of 19 |
+| z | GMWM WN + 2 GM + RW | 0 | 0.00581 / 21.7, 6.52 / 2.77 | 0.122 | 4 of 19 | 5 of 19 |
+
+![E10-imu01-candidate-models gyro_models](experiments/E10-imu01-candidate-models/out/gyro_models.png)
+
+## E11 candidate gyro models fitted on imu_static_01, 2.8 to 9.5 h
+
+Simulations: the scales where the log's Haar wavelet variance lies within the spread of 20 series simulated from the model (Stebler et al. 2014, Sec. V). In 95% CI: the scales where the model's wavelet variance lies within the log's 95% interval.
+[Experiment setup](experiments/E11-imu01-candidate-models-diagonal/README.md)
+
+| Axis | Model | WN density [mdps/sqrt(Hz)] | GM terms, tc [s] / std [mdps] | RW K [mdps/sqrt(s)] | Simulations | In 95% CI |
+| --- | --- | ---: | --- | ---: | ---: | ---: |
+| x | Datasheet | 5 | none | 0 | 0 of 19 | 0 of 19 |
+| x | Allan variance | 3.49 | 166 / 2.86 | 0 | 3 of 19 | 6 of 19 |
+| x | GMWM WN + RW | 3.67 | none | 0.0943 | 2 of 19 | 1 of 19 |
+| x | GMWM WN + GM + RW | 3.53 | 3.63 / 3.6 | 0.0795 | 2 of 19 | 4 of 19 |
+| x | GMWM WN + 2 GM + RW | 3.5 | 1.55 / 2.83, 25.8 / 3.47 | 0.0596 | 10 of 19 | 10 of 19 |
+| y | Datasheet | 5 | none | 0 | 1 of 19 | 1 of 19 |
+| y | Allan variance | 3.23 | 166 / 1.7 | 0 | 3 of 19 | 3 of 19 |
+| y | GMWM WN + RW | 3.04 | none | 0.0993 | 1 of 19 | 2 of 19 |
+| y | GMWM WN + GM + RW | 2.61 | 0.0132 / 8.96 | 0.0977 | 2 of 19 | 3 of 19 |
+| y | GMWM WN + 2 GM + RW | 0 | 0.00508 / 20.3, 3.25 / 2.19 | 0.0821 | 7 of 19 | 7 of 19 |
+| z | Datasheet | 5 | none | 0 | 0 of 19 | 0 of 19 |
+| z | Allan variance | 3.55 | 166 / 1.93 | 0 | 4 of 19 | 4 of 19 |
+| z | GMWM WN + RW | 3.27 | none | 0.0855 | 2 of 19 | 1 of 19 |
+| z | GMWM WN + GM + RW | 1.06 | 0.00601 / 20.4 | 0.0843 | 1 of 19 | 1 of 19 |
+| z | GMWM WN + 2 GM + RW | 0 | 0.00545 / 21.8, 3.4 / 2.52 | 0.0721 | 3 of 19 | 5 of 19 |
+
+![E11-imu01-candidate-models-diagonal gyro_models](experiments/E11-imu01-candidate-models-diagonal/out/gyro_models.png)
+
+## E12 navigation filter on an emulated flight with the errors of imu_static_02, 3.46222 to 5.01667 h
+
+RMSE of each variant of the filter against the emulated truth, over the flight and at the end of the GNSS outage. Predicted SD is the filter's own; coverage is the share of samples inside its 95% region (chi-squared on the quantity's dimensions). A consistent filter covers about 95%.
+[Experiment setup](experiments/E12-imu02-candidate-models-hop/README.md)
+
+| Quantity | Segment | Variant | Samples | RMSE | Predicted SD | 95% coverage |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| horizontal_position_m | flight | datasheet | 6000 | 1.89 | 1.26 | 92% |
+| horizontal_position_m | outage_end | datasheet | 20 | 9.17 | 5.45 | 80% |
+| vertical_position_m | flight | datasheet | 6000 | 0.476 | 0.809 | 85% |
+| vertical_position_m | outage_end | datasheet | 20 | 0.912 | 3.25 | 100% |
+| velocity_mps | flight | datasheet | 6000 | 0.172 | 0.126 | 93% |
+| velocity_mps | outage_end | datasheet | 20 | 0.622 | 0.359 | 75% |
+| tilt_deg | flight | datasheet | 6000 | 0.154 | 0.0395 | 43% |
+| tilt_deg | outage_end | datasheet | 20 | 0.228 | 0.0501 | 25% |
+| roll_deg | flight | datasheet | 6000 | 0.542 | 0.613 | 93% |
+| roll_deg | outage_end | datasheet | 20 | 0.422 | 0.486 | 100% |
+| horizontal_position_m | flight | allan_variance | 6000 | 1.8 | 1.54 | 93% |
+| horizontal_position_m | outage_end | allan_variance | 20 | 8.6 | 7.02 | 85% |
+| vertical_position_m | flight | allan_variance | 6000 | 0.477 | 0.81 | 85% |
+| vertical_position_m | outage_end | allan_variance | 20 | 0.927 | 3.25 | 100% |
+| velocity_mps | flight | allan_variance | 6000 | 0.158 | 0.149 | 98% |
+| velocity_mps | outage_end | allan_variance | 20 | 0.566 | 0.469 | 90% |
+| tilt_deg | flight | allan_variance | 6000 | 0.0879 | 0.0621 | 83% |
+| tilt_deg | outage_end | allan_variance | 20 | 0.204 | 0.109 | 70% |
+| roll_deg | flight | allan_variance | 6000 | 0.488 | 0.618 | 98% |
+| roll_deg | outage_end | allan_variance | 20 | 0.395 | 0.501 | 100% |
+| horizontal_position_m | flight | gmwm_0gm | 6000 | 1.89 | 1.31 | 92% |
+| horizontal_position_m | outage_end | gmwm_0gm | 20 | 9.13 | 5.74 | 65% |
+| vertical_position_m | flight | gmwm_0gm | 6000 | 0.474 | 0.802 | 85% |
+| vertical_position_m | outage_end | gmwm_0gm | 20 | 0.906 | 3.21 | 100% |
+| velocity_mps | flight | gmwm_0gm | 6000 | 0.168 | 0.13 | 96% |
+| velocity_mps | outage_end | gmwm_0gm | 20 | 0.607 | 0.379 | 65% |
+| tilt_deg | flight | gmwm_0gm | 6000 | 0.113 | 0.0469 | 60% |
+| tilt_deg | outage_end | gmwm_0gm | 20 | 0.215 | 0.0658 | 25% |
+| roll_deg | flight | gmwm_0gm | 6000 | 0.515 | 0.61 | 94% |
+| roll_deg | outage_end | gmwm_0gm | 20 | 0.442 | 0.482 | 95% |
+| horizontal_position_m | flight | gmwm_1gm | 6000 | 1.67 | 1.53 | 94% |
+| horizontal_position_m | outage_end | gmwm_1gm | 20 | 8.03 | 6.92 | 90% |
+| vertical_position_m | flight | gmwm_1gm | 6000 | 0.477 | 0.807 | 85% |
+| vertical_position_m | outage_end | gmwm_1gm | 20 | 0.92 | 3.23 | 100% |
+| velocity_mps | flight | gmwm_1gm | 6000 | 0.15 | 0.147 | 99% |
+| velocity_mps | outage_end | gmwm_1gm | 20 | 0.54 | 0.456 | 95% |
+| tilt_deg | flight | gmwm_1gm | 6000 | 0.0947 | 0.0605 | 81% |
+| tilt_deg | outage_end | gmwm_1gm | 20 | 0.207 | 0.0968 | 65% |
+| roll_deg | flight | gmwm_1gm | 6000 | 0.52 | 0.632 | 95% |
+| roll_deg | outage_end | gmwm_1gm | 20 | 0.407 | 0.524 | 100% |
+| horizontal_position_m | flight | gmwm_2gm | 6000 | 1.55 | 1.81 | 95% |
+| horizontal_position_m | outage_end | gmwm_2gm | 20 | 7.4 | 8.45 | 100% |
+| vertical_position_m | flight | gmwm_2gm | 6000 | 0.478 | 0.826 | 86% |
+| vertical_position_m | outage_end | gmwm_2gm | 20 | 0.927 | 3.34 | 100% |
+| velocity_mps | flight | gmwm_2gm | 6000 | 0.139 | 0.171 | 99% |
+| velocity_mps | outage_end | gmwm_2gm | 20 | 0.499 | 0.567 | 100% |
+| tilt_deg | flight | gmwm_2gm | 6000 | 0.0803 | 0.0769 | 93% |
+| tilt_deg | outage_end | gmwm_2gm | 20 | 0.198 | 0.147 | 80% |
+| roll_deg | flight | gmwm_2gm | 6000 | 0.504 | 0.643 | 96% |
+| roll_deg | outage_end | gmwm_2gm | 20 | 0.385 | 0.55 | 95% |
+
+[Per-run errors](experiments/E12-imu02-candidate-models-hop/out/ins_trials.csv)
+
+![Errors through one run](experiments/E12-imu02-candidate-models-hop/out/ins.png)
+
+## E12 candidate gyro models against the held-out imu_static_02, 3.46222 to 5.01667 h
+
+In 95% CI: the scales where the model's wavelet variance, fitted on another log, lies within this log's 95% interval. Max ratio: the largest factor between the two at any scale.
+[Experiment setup](experiments/E12-imu02-candidate-models-hop/README.md)
+
+| Axis | Model | In 95% CI | Max ratio |
+| --- | --- | ---: | ---: |
+| x | Datasheet | 1 of 17 | 140 |
+| x | Allan variance | 5 of 17 | 5.13 |
+| x | GMWM WN + RW | 4 of 17 | 15.7 |
+| x | GMWM WN + GM + RW | 4 of 17 | 4.19 |
+| x | GMWM WN + 2 GM + RW | 9 of 17 | 2.38 |
+| y | Datasheet | 1 of 17 | 62.8 |
+| y | Allan variance | 3 of 17 | 3.81 |
+| y | GMWM WN + RW | 2 of 17 | 6.59 |
+| y | GMWM WN + GM + RW | 4 of 17 | 6.07 |
+| y | GMWM WN + 2 GM + RW | 3 of 17 | 2.5 |
+| z | Datasheet | 0 of 17 | 53 |
+| z | Allan variance | 4 of 17 | 3.99 |
+| z | GMWM WN + RW | 1 of 17 | 8.62 |
+| z | GMWM WN + GM + RW | 2 of 17 | 7.65 |
+| z | GMWM WN + 2 GM + RW | 6 of 17 | 2.84 |

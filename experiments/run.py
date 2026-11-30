@@ -57,7 +57,21 @@ COLUMNS = {
                        "recent_rmse_deg", "gmwm_rmse_deg", "best_baseline", "gmwm_reduction_vs_best"],
     "correction_trials.csv": ["sensor", "axis", "horizon_s", "score_start_s", "startup_error_deg",
                               "white_error_deg", "recent_error_deg", "gmwm_error_deg"],
+    "attitude.csv": ["sensor", "axis", "horizon_s", "trials", "datasheet_rmse_deg", "gmwm_rmse_deg",
+                     "datasheet_sd_deg", "gmwm_sd_deg", "datasheet_coverage", "gmwm_coverage", "gmwm_reduction"],
+    "attitude_trials.csv": ["sensor", "axis", "horizon_s", "score_start_s", "datasheet_error_deg",
+                            "gmwm_error_deg", "datasheet_sd_deg", "gmwm_sd_deg"],
+    "ins.csv": ["sensor", "variant", "quantity", "segment", "trials", "rmse", "predicted_sd", "coverage"],
+    "ins_trials.csv": ["sensor", "variant", "run", "run_start_s", "quantity", "flight_rmse", "outage_end_error"],
+    "models.csv": ["sensor", "axis", "model", "term", "parameter", "value", "unit"],
+    "wv_check.csv": ["sensor", "axis", "model", "data", "scales", "inside_simulations", "model_inside_ci",
+                     "max_log10_ratio"],
 }
+# The candidate gyro models of E10 to E12, in report order
+MODEL_LABELS = {"datasheet": "Datasheet", "allan_variance": "Allan variance", "gmwm_0gm": "GMWM WN + RW",
+                "gmwm_1gm": "GMWM WN + GM + RW", "gmwm_2gm": "GMWM WN + 2 GM + RW"}
+# Each experiment writes at least one of these
+MAIN_OUTPUTS = ("params.csv", "drift.csv", "correction.csv", "attitude.csv", "ins.csv", "models.csv")
 # One unit per quantity and sensor, so results compare without conversions (see experiments/README.md)
 UNITS = {
     "gyro": {"density": "mdps/sqrt(Hz)", "tc": "s", "std": "mdps", "K": "mdps/sqrt(s)", "nu2": "mdps^2"},
@@ -363,8 +377,8 @@ def all_experiments() -> list[Path]:
 
 def check_outputs(out: Path):
     """Every output has the agreed columns and units, so the report can compare it with the others."""
-    if not any((out / name).is_file() for name in ("params.csv", "drift.csv", "correction.csv")):
-        raise ExperimentError("the run wrote no params.csv, drift.csv, or correction.csv")
+    if not any((out / name).is_file() for name in MAIN_OUTPUTS):
+        raise ExperimentError(f"the run wrote none of {', '.join(MAIN_OUTPUTS)}")
     for name, columns in COLUMNS.items():
         path = out / name
         if not path.is_file():
@@ -380,7 +394,7 @@ def check_outputs(out: Path):
             units = UNITS.get(r["sensor"])
             if units is None:
                 raise ExperimentError(f"{name}: unknown sensor {r['sensor']!r}")
-            if name == "params.csv" and units.get(r["parameter"]) != r["unit"]:
+            if name in ("params.csv", "models.csv") and units.get(r["parameter"]) != r["unit"]:
                 raise ExperimentError(f"{name}: {r['sensor']} {r['parameter']} in {r['unit']!r}, "
                                       f"expected {units.get(r['parameter'])!r}")
 
@@ -515,6 +529,45 @@ def build_report() -> tuple[str, str]:
         if correction:
             wins = sum(float(r["gmwm_reduction_vs_best"]) > 0 for r in correction)
             conclusion = f"GMWM beat every baseline in {wins} of {len(correction)} axis–horizon comparisons."
+        attitude = _read_csv(exp / "out/attitude.csv")
+        if attitude:
+            wins = sum(float(r["gmwm_reduction"]) > 0 for r in attitude)
+            cover = {m: [float(r[f"{m}_coverage"]) for r in attitude] for m in ("gmwm", "datasheet")}
+            conclusion = (f"The GMWM gyro model reduced attitude RMSE in {wins} of {len(attitude)} axis–horizon "
+                          f"comparisons. Its 95% intervals covered {min(cover['gmwm']):.0%} to "
+                          f"{max(cover['gmwm']):.0%} of windows, the datasheet model's "
+                          f"{min(cover['datasheet']):.0%} to {max(cover['datasheet']):.0%}.")
+        ins = {(r["variant"], r["quantity"], r["segment"]): r for r in _read_csv(exp / "out/ins.csv")}
+        if ins:
+            tilt = [ins.get((v, "tilt_deg", "flight")) for v in ("gmwm", "datasheet")]
+            pos = [ins.get((v, "horizontal_position_m", "outage_end")) for v in ("gmwm", "datasheet")]
+            cover = {v: [float(r["coverage"]) for (w, _, _), r in ins.items() if w == v] for v in ("gmwm", "datasheet")}
+            if all(tilt) and all(pos) and all(cover.values()):
+                conclusion = (f"GMWM gyro model against the datasheet's in the same filter: tilt RMSE "
+                              f"{_num(tilt[0]['rmse'])}° against {_num(tilt[1]['rmse'])}°, horizontal position at "
+                              f"the end of the GNSS outage {_num(pos[0]['rmse'])} m against {_num(pos[1]['rmse'])} m. "
+                              f"Its 95% regions covered {min(cover['gmwm']):.0%} to {max(cover['gmwm']):.0%} of "
+                              f"samples, the datasheet model's {min(cover['datasheet']):.0%} to "
+                              f"{max(cover['datasheet']):.0%}.")
+            if all((v, "tilt_deg", "flight") in ins for v in MODEL_LABELS):
+                parts = []
+                for v, label in MODEL_LABELS.items():
+                    cover = [float(r["coverage"]) for (w, _, _), r in ins.items() if w == v]
+                    parts.append(f"{label} {_num(ins[(v, 'tilt_deg', 'flight')]['rmse'])}° "
+                                 f"({min(cover):.0%} to {max(cover):.0%})")
+                conclusion = ("Tilt RMSE over the climb, and 95% coverage over every quantity, by gyro model: "
+                              + "; ".join(parts) + ".")
+        checks = [r for r in _read_csv(exp / "out/wv_check.csv") if r["data"] == "fit"]
+        if checks:
+            parts = []
+            for v, label in MODEL_LABELS.items():
+                rows_v = [r for r in checks if r["model"] == v]
+                if rows_v:
+                    inside = sum(int(r["inside_simulations"]) for r in rows_v)
+                    total = sum(int(r["scales"]) for r in rows_v)
+                    parts.append(f"{label} {inside} of {total}")
+            conclusion = ("Scales where the log's wavelet variance lies within 20 series simulated from the model, "
+                          "over the three axes: " + "; ".join(parts) + ".")
         rows.append(f"| [{_exp_id(exp)}]({exp.name}/) | {title} | {cfg['dataset']}, {_window(cfg)} | {cfg['status']} "
                     f"| {last} | {conclusion} |")
     text = INDEX.read_text(encoding="utf-8")
@@ -589,6 +642,15 @@ def build_report() -> tuple[str, str]:
         correction = _read_csv(exp / "out/correction.csv")
         if correction:
             lines.extend(_correction_report(exp, cfg, correction))
+        attitude = _read_csv(exp / "out/attitude.csv")
+        if attitude:
+            lines.extend(_attitude_report(exp, cfg, attitude))
+        ins = _read_csv(exp / "out/ins.csv")
+        if ins:
+            lines.extend(_ins_report(exp, cfg, ins))
+        check = _read_csv(exp / "out/wv_check.csv")
+        if check:
+            lines.extend(_model_check_report(exp, cfg, check))
     return "\n".join(lines), index
 
 
@@ -621,6 +683,17 @@ def _drift_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
     return lines
 
 
+def _output_links(exp: Path, outputs: tuple) -> list[str]:
+    """A link to each (file name, label) output the run wrote; images are embedded."""
+    lines = []
+    for name, label in outputs:
+        path = exp / "out" / name
+        if path.is_file():
+            prefix = "!" if path.suffix == ".png" else ""
+            lines += [f"{prefix}[{label}]({_rel(path)})", ""]
+    return lines
+
+
 def _correction_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
     lines = [f"## {_exp_id(exp)} stationary gyro bias correction on {cfg['dataset']}, {_window(cfg)}", "",
              "Endpoint angle RMSE in degrees. Positive reduction favors GMWM over the lowest-RMSE baseline.",
@@ -633,12 +706,83 @@ def _correction_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
         reduction = f"{float(r['gmwm_reduction_vs_best']):+.1%}"
         lines.append("| " + " | ".join([r["axis"], r["horizon_s"], r["trials"], *rms, reduction]) + " |")
     lines.append("")
-    for name, label in (("correction_trials.csv", "Per-trial angle errors"), ("gyro_correction.png", "Gyro correction comparison")):
-        path = exp / "out" / name
-        if path.is_file():
-            prefix = "!" if path.suffix == ".png" else ""
-            lines += [f"{prefix}[{label}]({_rel(path)})", ""]
+    return lines + _output_links(exp, (("correction_trials.csv", "Per-trial angle errors"),
+                                       ("gyro_correction.png", "Gyro correction comparison")))
+
+
+def _attitude_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
+    lines = [f"## {_exp_id(exp)} attitude filter on {cfg['dataset']}, {_window(cfg)}", "",
+             "Rotation accrued between zero-rate references, in degrees, by the same filter with each gyro "
+             "model. Predicted SD is the filter's own. A consistent filter's 95% intervals cover about 95% "
+             "of windows. Positive reduction favors GMWM.",
+             f"[Experiment setup]({_rel(exp / 'README.md')})", "",
+             "| Axis | Horizon [s] | Trials | Datasheet RMSE | GMWM RMSE | Datasheet predicted SD | "
+             "GMWM predicted SD | Datasheet 95% coverage | GMWM 95% coverage | GMWM reduction |",
+             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        scores = [_num(r[k]) for k in ("datasheet_rmse_deg", "gmwm_rmse_deg", "datasheet_sd_deg", "gmwm_sd_deg")]
+        coverage = [f"{float(r[k]):.0%}" for k in ("datasheet_coverage", "gmwm_coverage")]
+        lines.append("| " + " | ".join([r["axis"], r["horizon_s"], r["trials"], *scores, *coverage,
+                                       f"{float(r['gmwm_reduction']):+.1%}"]) + " |")
+    lines.append("")
+    return lines + _output_links(exp, (("attitude_trials.csv", "Per-window rotations and predicted SDs"),
+                                       ("attitude.png", "Accrued rotation against time without reference"),
+                                       ("attitude_trials.png", "Each window's rotation about z with its 95% interval")))
+
+
+def _model_check_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
+    """E10 to E12: each candidate model's parameters if the run fitted them, and how its wavelet
+    variance matches a log's."""
+    models = _read_csv(exp / "out/models.csv")
+    fit = rows[0]["data"] == "fit"
+    what = "fitted on" if fit else "against the held-out"
+    lines = [f"## {_exp_id(exp)} candidate gyro models {what} {cfg['dataset']}, {_window(cfg)}", ""]
+    if fit:
+        lines += ["Simulations: the scales where the log's Haar wavelet variance lies within the spread of "
+                  "20 series simulated from the model (Stebler et al. 2014, Sec. V). In 95% CI: the scales where "
+                  "the model's wavelet variance lies within the log's 95% interval.",
+                  f"[Experiment setup]({_rel(exp / 'README.md')})", "",
+                  "| Axis | Model | WN density [mdps/sqrt(Hz)] | GM terms, tc [s] / std [mdps] | RW K [mdps/sqrt(s)] | "
+                  "Simulations | In 95% CI |",
+                  "| --- | --- | ---: | --- | ---: | ---: | ---: |"]
+    else:
+        lines += ["In 95% CI: the scales where the model's wavelet variance, fitted on another log, lies within "
+                  "this log's 95% interval. Max ratio: the largest factor between the two at any scale.",
+                  f"[Experiment setup]({_rel(exp / 'README.md')})", "",
+                  "| Axis | Model | In 95% CI | Max ratio |", "| --- | --- | ---: | ---: |"]
+    for r in sorted(rows, key=lambda r: (r["axis"], list(MODEL_LABELS).index(r["model"]))):
+        label = MODEL_LABELS[r["model"]]
+        if not fit:
+            lines.append(f"| {r['axis']} | {label} | {r['model_inside_ci']} of {r['scales']} | "
+                         f"{10 ** float(r['max_log10_ratio']):.3g} |")
+            continue
+        p = {(m["term"], m["parameter"]): m["value"] for m in models
+             if m["axis"] == r["axis"] and m["model"] == r["model"]}
+        gms = sorted({t for t, _ in p if t.startswith("GM")})
+        gm = ", ".join(f"{_num(p[(t, 'tc')])} / {_num(p[(t, 'std')])}" for t in gms) or "none"
+        lines.append(f"| {r['axis']} | {label} | {_num(p.get(('WN', 'density'), ''))} | {gm} | "
+                     f"{_num(p.get(('RW', 'K'), '0'))} | {r['inside_simulations']} of {r['scales']} | "
+                     f"{r['model_inside_ci']} of {r['scales']} |")
+    lines.append("")
+    for png in sorted((exp / "out").glob("gyro_models*.png")):
+        lines += [f"![{exp.name} {png.stem}]({_rel(png)})", ""]
     return lines
+
+
+def _ins_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
+    lines = [f"## {_exp_id(exp)} navigation filter on an emulated flight with the errors of {cfg['dataset']}, "
+             f"{_window(cfg)}", "",
+             "RMSE of each variant of the filter against the emulated truth, over the flight and at the end of "
+             "the GNSS outage. Predicted SD is the filter's own; coverage is the share of samples inside its 95% "
+             "region (chi-squared on the quantity's dimensions). A consistent filter covers about 95%.",
+             f"[Experiment setup]({_rel(exp / 'README.md')})", "",
+             "| Quantity | Segment | Variant | Samples | RMSE | Predicted SD | 95% coverage |",
+             "| --- | --- | --- | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        lines.append("| " + " | ".join([r["quantity"], r["segment"], r["variant"], r["trials"], _num(r["rmse"]),
+                                       _num(r["predicted_sd"]), f"{float(r['coverage']):.0%}"]) + " |")
+    lines.append("")
+    return lines + _output_links(exp, (("ins_trials.csv", "Per-run errors"), ("ins.png", "Errors through one run")))
 
 
 def report():

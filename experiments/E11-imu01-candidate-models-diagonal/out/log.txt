@@ -1,0 +1,28 @@
+imu_static_01, 10080-34200 s: 2508480 samples at 104 Hz, 19 scales up to 5041 s
+Starting parallel pool (parpool) using the 'Processes' profile ...
+Connected to parallel pool with 4 workers.
+x: Allan-variance reading: white noise over 2 scales, minimum at 630 s (1.55 mdps^2), random walk over 0 scales
+  gmwm_0gm        log inside its 20 simulations at  2 of 19 scales, model inside the log's 95% interval at  1
+  gmwm_1gm        log inside its 20 simulations at  2 of 19 scales, model inside the log's 95% interval at  4
+  gmwm_2gm        log inside its 20 simulations at 10 of 19 scales, model inside the log's 95% interval at 10
+  allan_variance  log inside its 20 simulations at  3 of 19 scales, model inside the log's 95% interval at  6
+  datasheet       log inside its 20 simulations at  0 of 19 scales, model inside the log's 95% interval at  0
+x done in 80 s
+y: Allan-variance reading: white noise over 5 scales, minimum at 630 s (0.55 mdps^2), random walk over 0 scales
+  gmwm_0gm        log inside its 20 simulations at  1 of 19 scales, model inside the log's 95% interval at  2
+  gmwm_1gm        log inside its 20 simulations at  2 of 19 scales, model inside the log's 95% interval at  3
+  gmwm_2gm        log inside its 20 simulations at  7 of 19 scales, model inside the log's 95% interval at  7
+  allan_variance  log inside its 20 simulations at  3 of 19 scales, model inside the log's 95% interval at  3
+  datasheet       log inside its 20 simulations at  1 of 19 scales, model inside the log's 95% interval at  1
+y done in 78 s
+z: Allan-variance reading: white noise over 5 scales, minimum at 630 s (0.712 mdps^2), random walk over 0 scales
+Starting parallel pool (parpool) using the 'Processes' profile ...
+IdleTimeout has been reached.
+Parallel pool using the 'Processes' profile is shutting down.
+Connected to parallel pool with 6 workers.
+  gmwm_0gm        log inside its 20 simulations at  2 of 19 scales, model inside the log's 95% interval at  1
+  gmwm_1gm        log inside its 20 simulations at  1 of 19 scales, model inside the log's 95% interval at  1
+  gmwm_2gm        log inside its 20 simulations at  3 of 19 scales, model inside the log's 95% interval at  5
+  allan_variance  log inside its 20 simulations at  4 of 19 scales, model inside the log's 95% interval at  4
+  datasheet       log inside its 20 simulations at  0 of 19 scales, model inside the log's 95% interval at  0
+z done in 2621 s

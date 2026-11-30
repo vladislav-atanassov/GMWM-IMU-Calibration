@@ -16,6 +16,11 @@ side by side.
 | [E05](E05-imu02-gyro-drift/) | E05: Predict stationary gyro drift with a board-specific noise model | imu_static_02, 4 to 5 h | draft | 2026-11-20, current | GMWM improved the drift prediction score in 11 of 12 axis–horizon comparisons. |
 | [E06](E06-imu02-gyro-bias-correction/) | E06: Does GMWM reduce gyro angle error after bias correction? | imu_static_02, 6.55 to 7.5 h | draft | 2026-11-20, current | GMWM beat every baseline in 6 of 9 axis–horizon comparisons. |
 | [E07](E07-imu02-long-window-bias-correction/) | E07: Repeat the gyro correction test on one longer window | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-11-20, current | GMWM beat every baseline in 9 of 9 axis–horizon comparisons. |
+| [E08](E08-imu02-attitude-ekf/) | E08: Does the GMWM gyro model improve an attitude filter? | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, current | The GMWM gyro model reduced attitude RMSE in 9 of 9 axis–horizon comparisons. Its 95% intervals covered 85% to 96% of windows, the datasheet model's 24% to 83%. |
+| [E09](E09-imu02-ins-ekf-hop/) | E09: Integrate the GMWM gyro model into an existing INS EKF and fly it on an emulated hop | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, current | GMWM gyro model against the datasheet's in the same filter: tilt RMSE 0.0763° against 0.154°, horizontal position at the end of the GNSS outage 7.21 m against 9.17 m. Its 95% regions covered 85% to 100% of samples, the datasheet model's 25% to 100%. |
+| [E10](E10-imu01-candidate-models/) | E10: Candidate gyro models on the fit log, checked against simulations | imu_static_01, 2.8 to 9.5 h | draft | 2026-12-01, current | Scales where the log's wavelet variance lies within 20 series simulated from the model, over the three axes: Datasheet 1 of 57; Allan variance 9 of 57; GMWM WN + RW 1 of 57; GMWM WN + GM + RW 3 of 57; GMWM WN + 2 GM + RW 8 of 57. |
+| [E11](E11-imu01-candidate-models-diagonal/) | E11: Candidate gyro models on the fit log with diagonal weights, checked against simulations | imu_static_01, 2.8 to 9.5 h | draft | 2026-11-30, current | Scales where the log's wavelet variance lies within 20 series simulated from the model, over the three axes: Datasheet 1 of 57; Allan variance 10 of 57; GMWM WN + RW 5 of 57; GMWM WN + GM + RW 5 of 57; GMWM WN + 2 GM + RW 20 of 57. |
+| [E12](E12-imu02-candidate-models-hop/) | E12: E11's candidate gyro models in the same navigation filter on an emulated hop | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, current | Tilt RMSE over the climb, and 95% coverage over every quantity, by gyro model: Datasheet 0.154° (25% to 100%); Allan variance 0.0879° (70% to 100%); GMWM WN + RW 0.113° (25% to 100%); GMWM WN + GM + RW 0.0947° (65% to 100%); GMWM WN + 2 GM + RW 0.0803° (80% to 100%). |
 <!-- index:end -->
 
 ## Run
@@ -198,6 +203,37 @@ startup bias for every trial.
 the fractional reduction of GMWM relative to the best baseline. A positive
 reduction favors GMWM. `correction_trials.csv` gives the signed endpoint error
 for each estimator on every withheld interval.
+
+### Attitude filter
+
+An attitude experiment runs the filter in [matlab/mekf](../matlab/mekf/) once per gyro model on
+the same samples. `attitude.csv` records, for each body axis and horizon, the RMSE in degrees of
+the rotation the estimate accrues without a reference, the filter's predicted SD of it (RMS over
+the windows), the share of windows inside the filter's 95% interval, and GMWM's fractional
+reduction in RMSE versus the datasheet model. A positive reduction favors GMWM. A consistent
+filter's coverage is near 95%. `attitude_trials.csv` gives every window's signed rotation and
+predicted SD for both models.
+
+### Navigation filter
+
+A navigation experiment flies an emulated trajectory through the INS EKF in
+[firmware/ins_ekf](../firmware/ins_ekf/), once per variant, with a static log's real errors
+added. `ins.csv` records, for each variant, quantity (`horizontal_position_m`,
+`vertical_position_m`, `velocity_mps`, `tilt_deg`, `roll_deg`) and segment (`flight`, the climb;
+`outage_end`, the last sample before GNSS returns), the number of samples, the RMSE, the filter's
+predicted SD (RMS over samples), and the share of samples inside its 95% region. A consistent
+filter's coverage is near 95%. `ins_trials.csv` gives each run's RMSE over the climb and its
+error at the end of the outage.
+
+### Candidate models
+
+`models.csv` gives each candidate gyro model's parameters by axis, in the units below; `model`
+is `datasheet`, `allan_variance`, or `gmwm_0gm` to `gmwm_2gm` (GMWM with that many Gauss-Markov
+terms). `wv_check.csv` compares each model's wavelet variance with a log's over `scales` scales:
+`data` is `fit` for the log the model was fitted on and `held_out` for another. `inside_simulations`
+counts the scales where the log lies within 20 series simulated from the model (fit only),
+`model_inside_ci` those where the model lies within the log's 95% interval, and `max_log10_ratio`
+is the largest |log10| ratio between the two at any scale.
 
 ### Parameters and units
 

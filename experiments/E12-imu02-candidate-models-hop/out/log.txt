@@ -1,0 +1,77 @@
+Filter sources: C:\Users\VladislavAtanassov\Documents\GMWM-IMU-Calibration\firmware\ins_ekf, C:\Users\VladislavAtanassov\Documents\GMWM-IMU-Calibration\external\stm32_ekf
+datasheet       x: WN 5.00, GM zeros(0,2), K 0.000; y: WN 5.00, GM zeros(0,2), K 0.000; z: WN 5.00, GM zeros(0,2), K 0.000
+allan_variance  x: WN 3.49, GM [166.477 2.855], K 0.000; y: WN 3.23, GM [166.477 1.699], K 0.000; z: WN 3.55, GM [166.477 1.933], K 0.000
+gmwm_0gm        x: WN 3.67, GM zeros(0,2), K 0.094; y: WN 3.04, GM zeros(0,2), K 0.099; z: WN 3.27, GM zeros(0,2), K 0.086
+gmwm_1gm        x: WN 3.53, GM [3.632 3.601], K 0.080; y: WN 2.61, GM [0.013 8.961], K 0.098; z: WN 1.06, GM [0.006 20.434], K 0.084
+gmwm_2gm        x: WN 3.50, GM [1.55 2.83;25.824 3.473], K 0.060; y: WN 0.00, GM [0.005 20.25;3.252 2.19], K 0.082; z: WN 0.00, GM [0.005 21.823;3.395 2.516], K 0.072
+20 runs of 272 s: pad 120 s, flight 150 s; apogee 3450 m, peak speed 61 m/s, peak tilt 5.8 deg
+run  1/20 done
+run  2/20 done
+run  3/20 done
+run  4/20 done
+run  5/20 done
+run  6/20 done
+run  7/20 done
+run  8/20 done
+run  9/20 done
+run 10/20 done
+run 11/20 done
+run 12/20 done
+run 13/20 done
+run 14/20 done
+run 15/20 done
+run 16/20 done
+run 17/20 done
+run 18/20 done
+run 19/20 done
+run 20/20 done
+datasheet       horizontal_position_m  flight     RMSE      1.888  predicted SD       1.26  95% coverage  92.0%
+datasheet       horizontal_position_m  outage_end RMSE      9.169  predicted SD      5.449  95% coverage  80.0%
+datasheet       vertical_position_m    flight     RMSE     0.4758  predicted SD     0.8091  95% coverage  85.5%
+datasheet       vertical_position_m    outage_end RMSE     0.9123  predicted SD      3.245  95% coverage 100.0%
+datasheet       velocity_mps           flight     RMSE     0.1717  predicted SD     0.1263  95% coverage  93.2%
+datasheet       velocity_mps           outage_end RMSE     0.6221  predicted SD     0.3586  95% coverage  75.0%
+datasheet       tilt_deg               flight     RMSE     0.1539  predicted SD    0.03954  95% coverage  43.1%
+datasheet       tilt_deg               outage_end RMSE     0.2281  predicted SD     0.0501  95% coverage  25.0%
+datasheet       roll_deg               flight     RMSE     0.5421  predicted SD      0.613  95% coverage  93.2%
+datasheet       roll_deg               outage_end RMSE     0.4225  predicted SD      0.486  95% coverage 100.0%
+allan_variance  horizontal_position_m  flight     RMSE      1.798  predicted SD      1.543  95% coverage  92.7%
+allan_variance  horizontal_position_m  outage_end RMSE      8.598  predicted SD      7.021  95% coverage  85.0%
+allan_variance  vertical_position_m    flight     RMSE     0.4773  predicted SD     0.8097  95% coverage  85.4%
+allan_variance  vertical_position_m    outage_end RMSE     0.9268  predicted SD      3.249  95% coverage 100.0%
+allan_variance  velocity_mps           flight     RMSE     0.1577  predicted SD     0.1489  95% coverage  98.0%
+allan_variance  velocity_mps           outage_end RMSE     0.5655  predicted SD     0.4686  95% coverage  90.0%
+allan_variance  tilt_deg               flight     RMSE    0.08787  predicted SD    0.06206  95% coverage  83.0%
+allan_variance  tilt_deg               outage_end RMSE     0.2041  predicted SD     0.1087  95% coverage  70.0%
+allan_variance  roll_deg               flight     RMSE     0.4878  predicted SD     0.6183  95% coverage  98.1%
+allan_variance  roll_deg               outage_end RMSE     0.3946  predicted SD     0.5009  95% coverage 100.0%
+gmwm_0gm        horizontal_position_m  flight     RMSE      1.893  predicted SD       1.31  95% coverage  91.7%
+gmwm_0gm        horizontal_position_m  outage_end RMSE      9.129  predicted SD       5.74  95% coverage  65.0%
+gmwm_0gm        vertical_position_m    flight     RMSE     0.4739  predicted SD     0.8021  95% coverage  85.5%
+gmwm_0gm        vertical_position_m    outage_end RMSE     0.9056  predicted SD      3.208  95% coverage 100.0%
+gmwm_0gm        velocity_mps           flight     RMSE     0.1682  predicted SD     0.1301  95% coverage  95.8%
+gmwm_0gm        velocity_mps           outage_end RMSE     0.6073  predicted SD     0.3793  95% coverage  65.0%
+gmwm_0gm        tilt_deg               flight     RMSE     0.1129  predicted SD    0.04686  95% coverage  59.9%
+gmwm_0gm        tilt_deg               outage_end RMSE     0.2152  predicted SD    0.06577  95% coverage  25.0%
+gmwm_0gm        roll_deg               flight     RMSE     0.5148  predicted SD     0.6098  95% coverage  93.8%
+gmwm_0gm        roll_deg               outage_end RMSE     0.4419  predicted SD     0.4816  95% coverage  95.0%
+gmwm_1gm        horizontal_position_m  flight     RMSE      1.673  predicted SD      1.529  95% coverage  93.5%
+gmwm_1gm        horizontal_position_m  outage_end RMSE      8.031  predicted SD      6.918  95% coverage  90.0%
+gmwm_1gm        vertical_position_m    flight     RMSE     0.4766  predicted SD     0.8069  95% coverage  85.5%
+gmwm_1gm        vertical_position_m    outage_end RMSE     0.9202  predicted SD      3.233  95% coverage 100.0%
+gmwm_1gm        velocity_mps           flight     RMSE     0.1496  predicted SD     0.1471  95% coverage  98.8%
+gmwm_1gm        velocity_mps           outage_end RMSE     0.5397  predicted SD     0.4559  95% coverage  95.0%
+gmwm_1gm        tilt_deg               flight     RMSE    0.09471  predicted SD    0.06049  95% coverage  80.9%
+gmwm_1gm        tilt_deg               outage_end RMSE     0.2066  predicted SD    0.09677  95% coverage  65.0%
+gmwm_1gm        roll_deg               flight     RMSE     0.5203  predicted SD     0.6319  95% coverage  94.6%
+gmwm_1gm        roll_deg               outage_end RMSE     0.4066  predicted SD     0.5242  95% coverage 100.0%
+gmwm_2gm        horizontal_position_m  flight     RMSE      1.548  predicted SD      1.812  95% coverage  94.5%
+gmwm_2gm        horizontal_position_m  outage_end RMSE      7.397  predicted SD      8.449  95% coverage 100.0%
+gmwm_2gm        vertical_position_m    flight     RMSE     0.4784  predicted SD     0.8262  95% coverage  85.5%
+gmwm_2gm        vertical_position_m    outage_end RMSE     0.9274  predicted SD      3.338  95% coverage 100.0%
+gmwm_2gm        velocity_mps           flight     RMSE     0.1385  predicted SD     0.1714  95% coverage  99.4%
+gmwm_2gm        velocity_mps           outage_end RMSE     0.4993  predicted SD     0.5674  95% coverage 100.0%
+gmwm_2gm        tilt_deg               flight     RMSE    0.08029  predicted SD    0.07688  95% coverage  93.2%
+gmwm_2gm        tilt_deg               outage_end RMSE     0.1977  predicted SD     0.1467  95% coverage  80.0%
+gmwm_2gm        roll_deg               flight     RMSE      0.504  predicted SD     0.6427  95% coverage  96.3%
+gmwm_2gm        roll_deg               outage_end RMSE     0.3846  predicted SD     0.5498  95% coverage  95.0%

@@ -34,6 +34,12 @@ The SVG contains the editable Excalidraw scene.
 
 GMWM improved the drift prediction score in 11 of 12 axis–horizon comparisons. The Kalman bias tracker reduced endpoint angle RMSE versus the best baseline in 6 of 9 comparisons in E06 and 9 of 9 in E07. [Results and figures](RESULTS.md#e05-stationary-gyro-drift-on-imu_static_02-4-to-5-h) · [Experiment runner](experiments/README.md#run)
 
+E08 runs E07's replay through a full attitude filter, gyro and accelerometer together, once with the GMWM gyro model and once with the datasheet's. With GMWM the filter's 95% intervals for rotation about the vertical covered 94–96% of windows, against 24–53% with the datasheet model, and its RMSE there was 10–35% lower. [Results](RESULTS.md#e08-attitude-filter-on-imu_static_02-346222-to-501667-h)
+
+E09 integrates the gyro model into an existing INS/GNSS EKF, the [external/stm32_ekf](external/stm32_ekf) submodule patched by [firmware/ins_ekf](firmware/ins_ekf/), and flies it on an emulated hop with `imu_static_02`'s real errors. GMWM's model halved tilt RMSE against the datasheet's (0.076° against 0.154°), and its 95% regions covered 85–100% of samples against 25–100%. [Results](RESULTS.md#e09-navigation-filter-on-an-emulated-flight-with-the-errors-of-imu_static_02-346222-to-501667-h)
+
+E10 to E12 compare the models the way Stebler et al. (2014) and Zhao & Zhao (2023) do: GMWM with no, one and two Gauss–Markov terms, the Allan-variance model and the datasheet's, fitted on `imu_static_01`, checked against series simulated from each, then flown in the same filter on `imu_static_02`. Only the full GMWM model held its errors inside its own 95% regions: tilt 0.080° against a predicted 0.077°, 93% coverage, where the datasheet model had 0.154° and 43%. [Results](RESULTS.md#e12-navigation-filter-on-an-emulated-flight-with-the-errors-of-imu_static_02-346222-to-501667-h)
+
 ## Repository layout
 
 ```text
@@ -41,6 +47,7 @@ GMWM improved the drift prediction score in 11 of 12 axis–horizon comparisons.
 ├── firmware/                         by purpose, then by board
 │   ├── common/
 │   │   └── stream/                   packet format to the PC, shared by every board
+│   ├── ins_ekf/                      PC replay and patches of external/stm32_ekf's INS EKF
 │   ├── imu-emulator/                 step 1: emulates an IMU with a known noise model
 │   │   └── nucleo-h755zi-q/          STM32CubeMX dual-core CMake project
 │   │       ├── GMWM-IMU-Calibration.ioc  peripheral setup
@@ -65,6 +72,8 @@ GMWM improved the drift prediction score in 11 of 12 axis–horizon comparisons.
 │               └── main.c
 ├── matlab/
 │   ├── wavelets/                     Haar wavelet variance, model wavelet variances, GMWM fit
+│   ├── mekf/                         attitude EKF from gyro and accelerometer with a GMWM gyro model, and its tests
+│   ├── ins_ekf/                      builds and replays firmware/ins_ekf; writes its gyro model; emulates a hop
 │   ├── read_packets.m                reads the stream
 │   ├── emulated_imu.m                fits GMWM to the emulated IMU: recorded or simulated
 │   ├── read_imu_log.m                reads an IMU log from gmwm record
@@ -75,7 +84,8 @@ GMWM improved the drift prediction score in 11 of 12 axis–horizon comparisons.
 ├── RESULTS.md                        every experiment's results side by side (generated)
 ├── data/                             recordings; README.md lists them with checksums
 ├── external/
-│   └── simts/                        submodule: SMAC-Group's R package with the reference GMWM
+│   ├── simts/                        submodule: SMAC-Group's R package with the reference GMWM
+│   └── stm32_ekf/                    submodule: the INS/GNSS EKF that E09 and E12 patch and fly
 ├── tools/
 │   └── gmwm/                         Python CLI: build and flash the Nucleo; monitor and record either board
 ├── assets/
@@ -97,7 +107,7 @@ You need:
 Once per clone:
 
 ```sh
-git submodule update --init            # fetches external/simts
+git submodule update --init            # fetches external/simts and external/stm32_ekf
 pip install -e .                       # installs the gmwm CLI and pyserial
 git config core.hooksPath .githooks    # turns on the format check
 ```
@@ -190,6 +200,16 @@ Run `matlab/emulated_imu.m` from `matlab/`. Set `source` at the top:
 For `"board"`, set `file` to a new name and stop the monitor (the COM port has one owner). Reset the board just before, since the random walk grows from reset, and keep the PC awake, since sleep cuts the stream.
 
 The experiment settings (sample rate, signal, noise processes, seed) are in `firmware/imu-emulator/nucleo-h755zi-q/CM7/App/SignalGen/signal_gen_config.h`. Change them, then flash again.
+
+## Attitude filter
+
+`matlab/mekf/` is a multiplicative EKF for attitude from gyro and accelerometer. Its state is the attitude error, the gyro bias, and one state per Gauss–Markov term, so it uses a GMWM noise profile as fitted. Run its tests from the repository root:
+
+```sh
+matlab -batch "runtests('matlab/mekf/tests')"
+```
+
+They take under a minute and need the Navigation or Sensor Fusion and Tracking Toolbox for MATLAB's `quaternion` class. They check the filter against references that share none of its code: the quaternion class, exact nonlinear propagation, and finite differences. Monte Carlo runs on data simulated from the filter's own model check that its errors match its covariance. On the same data, a filter built from the datasheet's noise model must fail that check.
 
 ## Code style
 

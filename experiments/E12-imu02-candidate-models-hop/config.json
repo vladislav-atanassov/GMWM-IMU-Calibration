@@ -1,0 +1,51 @@
+{
+  "status": "draft",
+  "method": "E11's candidate gyro models in the stm32_ekf INS EKF on an emulated hop (Stebler et al. 2014, Sec. VI)",
+  "dataset": "imu_static_02",
+  "window_h": [
+    3.462222222222222,
+    5.016666666666667
+  ],
+  "sensor": "gyro",
+  "sample_rate_hz": 104,
+  "motion_limit_mg": 1.5,
+  "pad_s": 120,
+  "ramp_s": 2,
+  "flight_breaks_s": [
+    0,
+    20,
+    60,
+    75,
+    95,
+    135,
+    150
+  ],
+  "flight_up_accel_mps2": [
+    3,
+    0,
+    -4,
+    -3,
+    0,
+    4
+  ],
+  "lateral_accel_mps2": 0.5,
+  "lateral_period_s": 50,
+  "heading_deg": 30,
+  "heading_sd_deg": 2,
+  "initial_tilt_sd_deg": 1,
+  "roll_amplitude_deg": 20,
+  "roll_period_s": 60,
+  "gnss_rate_hz": 5,
+  "gnss_outage_s": [
+    40,
+    70
+  ],
+  "gnss_position_sd_m": [
+    1.5,
+    3
+  ],
+  "gnss_speed_sd_mps": 0.1,
+  "turn_on_bias_sd_dps": 0.05,
+  "state_every": 52,
+  "seed": 9
+}
