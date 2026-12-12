@@ -16,30 +16,15 @@ from pathlib import Path
 import serial
 import serial.tools.list_ports
 
+from .stream import (MAGIC, STREAM_HEADER, STREAM_SRC_EMULATOR, STREAM_SRC_LSM6DS3TRC,
+                     block_settings, decode_imu, read_packets, write_dataset)
+
 _HERE = Path(__file__).parent
 
 DEFAULT_BAUD = 921600  # the Nucleo's USART3; the XIAO's USB CDC port ignores it
 PRESET = "Debug"
 CORES = ("CM7", "CM4")
 ZEPHYR_USB_ID = (0x2FE3, 0x0004)  # the XIAO's Zephyr CDC ACM port
-
-# Packet header from firmware/common/stream/stream_packet.h, little-endian:
-#   uint32 magic, uint16 source, uint16 length, uint32 seq
-STREAM_MAGIC = struct.pack("<I", 0xC0DEC0DE)
-STREAM_HEADER = struct.Struct("<IHHI")
-STREAM_SRC_EMULATOR = 1
-STREAM_SRC_LSM6DS3TRC = 2
-
-# LSM6DS3TR-C payload (imu_payload_t in the XIAO's imu_sampler.h): uint8 CTRL1_XL,
-# uint8 CTRL2_G, int16 temperature, then frames of [gx gy gz ax ay az] int16
-IMU_HEADER = struct.Struct("<BBh")
-IMU_AXES = 6
-# Decoded from the register values each packet carries, per the datasheet's Tables 3, 51, 54
-IMU_ODR_HZ = {1: 12.5, 2: 26, 3: 52, 4: 104, 5: 208, 6: 416, 7: 833, 8: 1660, 9: 3330, 10: 6660}
-IMU_GYRO_DPS_PER_LSB = {0x2: 4.375e-3, 0x0: 8.75e-3, 0x4: 17.5e-3, 0x8: 35e-3, 0xC: 70e-3}  # CTRL2_G & 0x0E
-IMU_ACCEL_G_PER_LSB = {0x0: 0.061e-3, 0x8: 0.122e-3, 0xC: 0.244e-3, 0x4: 0.488e-3}  # CTRL1_XL & 0x0C
-IMU_TEMP_LSB_PER_DEGC = 256  # 0 LSB = 25 degC
-
 
 def _project_root() -> Path:
     return _HERE.parent.parent
@@ -125,57 +110,6 @@ def _open_port(args) -> serial.Serial:
         sys.exit(1)
 
 
-def read_packets(ser):
-    """Yield (source, seq, payload) for each stream packet, or None after a read that timed out.
-
-    A packet only counts once the next magic follows its payload, so a magic that
-    happens to appear inside the payload is not taken for a packet start.
-    """
-    buf = bytearray()
-    while True:
-        chunk = ser.read(ser.in_waiting or 1)
-        if not chunk:
-            yield None
-            continue
-        buf += chunk
-        while True:
-            start = buf.find(STREAM_MAGIC)
-            if start < 0:
-                del buf[:-3]  # keep a magic that may be split across reads
-                break
-            del buf[:start]
-            if len(buf) < STREAM_HEADER.size:
-                break
-            _, source, length, seq = STREAM_HEADER.unpack_from(buf)
-            end = STREAM_HEADER.size + length
-            if len(buf) < end + len(STREAM_MAGIC):
-                break
-            if buf[end:end + len(STREAM_MAGIC)] != STREAM_MAGIC:
-                del buf[:1]
-                continue
-            yield source, seq, bytes(buf[STREAM_HEADER.size:end])
-            del buf[:end]
-
-
-def decode_imu(payload: bytes) -> dict | None:
-    """The LSM6DS3TR-C payload in physical units, or None when its settings are not recognised."""
-    ctrl1_xl, ctrl2_g, temp_raw = IMU_HEADER.unpack_from(payload)
-    odr = IMU_ODR_HZ.get(ctrl2_g >> 4)
-    dps = IMU_GYRO_DPS_PER_LSB.get(ctrl2_g & 0x0E)
-    g = IMU_ACCEL_G_PER_LSB.get(ctrl1_xl & 0x0C)
-    n = (len(payload) - IMU_HEADER.size) // (2 * IMU_AXES)
-    if None in (odr, dps, g) or IMU_ODR_HZ.get(ctrl1_xl >> 4) != odr:
-        return None
-    raw = struct.unpack_from(f"<{n * IMU_AXES}h", payload, IMU_HEADER.size)
-    return {
-        "fs": odr,
-        "frames": n,
-        "gyro_dps": [[raw[k * IMU_AXES + a] * dps for k in range(n)] for a in range(3)],
-        "accel_g": [[raw[k * IMU_AXES + 3 + a] * g for k in range(n)] for a in range(3)],
-        "temp_c": 25 + temp_raw / IMU_TEMP_LSB_PER_DEGC,
-    }
-
-
 def describe_packet(source: int, seq: int, payload: bytes) -> str:
     if source == STREAM_SRC_EMULATOR:
         samples = struct.unpack(f"<{len(payload) // 2}H", payload)
@@ -197,7 +131,10 @@ def _parse_duration(text: str) -> float:
     if not text.strip() or not parts:
         raise argparse.ArgumentTypeError(f"not a duration like 3h, 90m, 45s or 1h30m: {text!r}")
     h, m, s = (float(p) if p else 0.0 for p in parts.groups())
-    return 3600 * h + 60 * m + s
+    seconds = 3600 * h + 60 * m + s
+    if seconds <= 0:
+        raise argparse.ArgumentTypeError("recording duration must be positive")
+    return seconds
 
 
 def _format_elapsed(seconds: float) -> str:
@@ -218,6 +155,13 @@ def _keep_awake(on: bool):
 
 
 # ---- Subcommand handlers ----
+
+def cmd_decode(args):
+    try:
+        write_dataset(args.input, args.output, args.window)
+    except (ValueError, OSError) as exc:
+        sys.exit(f"[!] {exc}")
+
 
 def cmd_build(args):
     _build()
@@ -283,7 +227,7 @@ def cmd_record(args):
     time.sleep(0.5)
     ser.reset_input_buffer()
 
-    duration = args.duration
+    duration = args.duration or args.sample_time
     print(f"[*] Recording {ser.port} to {out}"
           + (f" for {_format_elapsed(duration)}" if duration else "") + ". Press Ctrl+C to stop.")
     _keep_awake(True)
@@ -299,12 +243,14 @@ def cmd_record(args):
                 if packet is None:
                     if now - t_data > 5:
                         print("[!] No data for 5 s: is the board streaming?")
+                        if args.sample_time:
+                            sys.exit(1)
                         t_data = now
                     continue
                 source, seq, payload = packet
                 t_data = now
 
-                f.write(STREAM_HEADER.pack(0xC0DEC0DE, source, len(payload), seq) + payload)
+                f.write(STREAM_HEADER.pack(MAGIC, source, len(payload), seq) + payload)
                 f.flush()
 
                 if last_seq is None:
@@ -318,22 +264,22 @@ def cmd_record(args):
                 last_seq, t_last = seq, now
                 packets += 1
 
-                if source == STREAM_SRC_LSM6DS3TRC and (imu := decode_imu(payload)):
-                    frames += imu["frames"]
-                    fs, temp_c = imu["fs"], imu["temp_c"]
+                fs, _, _, count, temp_c = block_settings(source, payload)
+                frames += count
 
                 if now - t_report >= 10:
                     t_report = now
-                    status = f"{frames:,} samples" if fs else f"{packets:,} packets"
+                    status = f"{frames:,} samples"
                     temp = f"  {temp_c:.2f} degC" if temp_c is not None else ""
                     print(f"[*] {_format_elapsed(now - t_first)}  {status}  lost {lost} blocks{temp}")
 
-                if duration and now - t_first >= duration:
+                elapsed = frames / fs if args.sample_time else now - t_first
+                if duration and elapsed >= duration:
                     break
     except KeyboardInterrupt:
         print("\n[*] Stopped.")
-    except serial.SerialException as e:
-        print(f"[!] Serial read error, recording ends here: {e}")
+    except (ValueError, serial.SerialException) as e:
+        sys.exit(f"[!] Recording stopped, packets saved in {out}: {e}")
     finally:
         _keep_awake(False)
         ser.close()
@@ -380,10 +326,19 @@ def main():
     _add_serial_args(p_flash_monitor)
     p_flash_monitor.set_defaults(func=cmd_flash_monitor)
 
+    p_decode = sub.add_parser("decode", help="Decode stream packets into a JSON header and raw sample file")
+    p_decode.add_argument("input", type=Path)
+    p_decode.add_argument("output", type=Path, help="Destination .json file")
+    p_decode.add_argument("--window", type=float, nargs=2, default=(0, float("inf")), metavar=("FROM_S", "TO_S"))
+    p_decode.set_defaults(func=cmd_decode)
+
     p_record = sub.add_parser("record", help="Save the board's stream packets to a file")
     p_record.add_argument("output", help="New file for the packets, e.g. data/imu_static_01.bin")
-    p_record.add_argument("-t", "--duration", type=_parse_duration, default=None,
-                          help="How long to record, e.g. 3h, 90m, 1h30m (default: until Ctrl+C)")
+    limit = p_record.add_mutually_exclusive_group()
+    limit.add_argument("-t", "--duration", type=_parse_duration,
+                       help="How long to record, e.g. 3h, 90m, 1h30m (default: until Ctrl+C)")
+    limit.add_argument("--sample-time", type=_parse_duration,
+                       help="Record this much data at the nominal sample rate, in whole packets")
     _add_serial_args(p_record)
     p_record.set_defaults(func=cmd_record)
 

@@ -5,7 +5,7 @@ How the experiments run, and the units: [experiments/README.md](experiments/READ
 
 ## imu_static_01, 2.8 to 9.5 h: gyro
 
-| Axis | Term | Parameter | Unit | [E01](experiments/E01-imu01-haar-gmwm/) GMWM, Haar (this repo) (historical inputs) | [E02](experiments/E02-imu01-simts-gmwm/) GMWM, simts 0.2.4 (draft) | [E04](experiments/E04-imu01-full-gmwm/) GMWM, Haar with full covariance and WIC (draft) |
+| Axis | Term | Parameter | Unit | [E01](experiments/E01-imu01-haar-gmwm/) GMWM, Haar (this repo) (historical inputs) | [E02](experiments/E02-imu01-simts-gmwm/) GMWM, simts 0.2.4 (historical inputs) | [E04](experiments/E04-imu01-full-gmwm/) GMWM, Haar with full covariance and WIC (historical inputs) |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | x | WN | density | mdps/sqrt(Hz) | 3.5 | 4.56 [4.55, 4.57] | 5.34 [5.34, 5.34] |
 | x | GM1 | tc | s | 1.55 | 27.6 [22.9, 34.6] | 1.23 [0.99, 1.52] |
@@ -60,7 +60,7 @@ How the experiments run, and the units: [experiments/README.md](experiments/READ
 
 ## imu_static_02, 4 to 5 h: gyro
 
-| Axis | Term | Parameter | Unit | [E03](experiments/E03-imu02-full-gmwm/) GMWM, Haar with full covariance and WIC (draft) |
+| Axis | Term | Parameter | Unit | [E03](experiments/E03-imu02-full-gmwm/) GMWM, Haar with full covariance and WIC (historical inputs) |
 | --- | --- | --- | --- | ---: |
 | x | WN | density | mdps/sqrt(Hz) | 0 |
 | x | GM1 | tc | s | 0.00601 [0.00597, 0.00606] |

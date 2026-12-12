@@ -187,59 +187,6 @@ def datasets() -> dict:
     return rows
 
 
-def decode_window(path: Path, window_s: list) -> tuple[dict, bytes]:
-    """The samples of a gmwm record log within window_s, as read_imu_log.m reads them.
-
-    Keeps whole blocks only, timed by seq so a lost block keeps its place in time. Returns
-    the header for the cache and the samples: int16 raw codes, [gx gy gz ax ay az] per sample.
-    """
-    # Here, not at the top, so --check runs without the gmwm package (and pyserial) installed
-    from gmwm.__main__ import (IMU_ACCEL_G_PER_LSB, IMU_GYRO_DPS_PER_LSB, IMU_ODR_HZ, STREAM_HEADER, STREAM_MAGIC,
-                               STREAM_SRC_LSM6DS3TRC)
-
-    data = path.read_bytes()
-    _, _, length, _ = STREAM_HEADER.unpack_from(data, 0)
-    size = STREAM_HEADER.size + length
-    k = len(data) // size
-    if k * size != len(data):
-        print(f"[!] {path.name}: the last {len(data) - k * size} bytes are an incomplete packet; ignored")
-
-    seqs, ctrl = [], set()
-    for i in range(k):
-        _, source, n, seq = STREAM_HEADER.unpack_from(data, i * size)
-        if data[i * size:i * size + 4] != STREAM_MAGIC or source != STREAM_SRC_LSM6DS3TRC or n != length:
-            raise ExperimentError(f"{path.name}: packet {i} is not an LSM6DS3TR-C packet of {length} bytes")
-        seqs.append(seq)
-        ctrl.add(data[i * size + 12:i * size + 14])
-    if len(ctrl) != 1:
-        raise ExperimentError(f"{path.name}: the IMU settings change within the log")
-    if any(b <= a for a, b in zip(seqs, seqs[1:])):
-        raise ExperimentError(f"{path.name}: the sequence restarts, so the board reset during the log")
-    ctrl1_xl, ctrl2_g = next(iter(ctrl))
-    fs = IMU_ODR_HZ[ctrl2_g >> 4]
-
-    per_block = (length - 4) // 12
-    lo, hi = window_s[0] * fs, window_s[1] * fs
-    keep = [i for i, s in enumerate(seqs) if (s - seqs[0]) * per_block >= lo and (s - seqs[0] + 1) * per_block <= hi]
-    if not keep:
-        raise ExperimentError(f"{path.name}: no whole block within {window_s[0]:g}..{window_s[1]:g} s")
-    samples = b"".join(data[i * size + STREAM_HEADER.size + 4:(i + 1) * size] for i in keep)
-    n = len(keep) * per_block
-    t0 = (seqs[keep[0]] - seqs[0]) * per_block / fs
-    header = {
-        "format": "int16 little-endian raw codes, one sample after another, columns as listed",
-        "columns": ["gx", "gy", "gz", "ax", "ay", "az"],
-        "samples": n,
-        "fs": fs,
-        "gyro_scale": IMU_GYRO_DPS_PER_LSB[ctrl2_g & 0x0E],
-        "accel_scale": IMU_ACCEL_G_PER_LSB[ctrl1_xl & 0x0C],
-        "t0_s": t0,
-        "window_s": f"{t0:g}-{t0 + n / fs:g}",
-        "lost_blocks": sum(seqs[b] - seqs[a] - 1 for a, b in zip(keep, keep[1:])),
-    }
-    return header, samples
-
-
 def prepare_data(cfg: dict) -> Path:
     """Checks the dataset against data/README.md and decodes its window once into data/cache/."""
     name = cfg["dataset"]
@@ -258,15 +205,15 @@ def prepare_data(cfg: dict) -> Path:
     head_path = CACHE / f"{name}_{tag}.json"
     if head_path.is_file():
         header = json.loads(head_path.read_text(encoding="utf-8"))
-        if header.get("source_sha256") == sha and (CACHE / header["samples_file"]).is_file():
+        if "seq" in header and header.get("source_sha256") == sha and (CACHE / header["samples_file"]).is_file():
             return head_path
 
     print(f"[*] Decoding {path.name}, window {tag} s, into {_rel(CACHE)}/")
-    header, samples = decode_window(path, window_s)
-    header = {"dataset": name, "source_sha256": sha, "samples_file": head_path.with_suffix(".i16").name, **header}
-    CACHE.mkdir(parents=True, exist_ok=True)
-    (CACHE / header["samples_file"]).write_bytes(samples)
-    head_path.write_text(json.dumps(header, indent=2), encoding="utf-8")
+    from gmwm.stream import write_dataset
+    try:
+        write_dataset(path, head_path, window_s, dataset=name, source_sha256=sha)
+    except ValueError as exc:
+        raise ExperimentError(str(exc)) from exc
     return head_path
 
 
@@ -310,45 +257,33 @@ def prepare_r_package(path: Path):
 
 # ---- What a run depends on ----
 
-def named_paths(exp: Path) -> list[Path]:
-    """Every repository path the experiment's entry script names with exp_path(...)."""
-    paths = []
+def named_paths(exp: Path) -> set[Path]:
+    """Collect the files, source trees and submodules used by this run."""
+    paths = {exp / "config.json", ROOT / "tools/gmwm/stream.py"}
     for entry in ENTRIES:
-        if (exp / entry).is_file():
-            text = (exp / entry).read_text(encoding="utf-8")
-            paths += [ROOT / p for p in re.findall(r"""exp_path\(\s*["']([^"']+)["']""", text)]
+        script = exp / entry
+        if script.is_file():
+            paths.add(script)
+            paths.update(LIB.glob("*" + script.suffix))
+            text = script.read_text(encoding="utf-8")
+            paths.update(ROOT / p for p in re.findall(r"""exp_path\(\s*["']([^"']+)["']""", text))
+
+    if (exp / "main.m").is_file():
+        paths.add(ROOT / "matlab/read_imu_log.m")
     return paths
 
 
-def submodules(exp: Path) -> list[Path]:
-    """The submodules the entry script names, such as external/simts."""
-    return [p for p in named_paths(exp) if _is_submodule(p)]
-
-
-def code_files(exp: Path) -> list[Path]:
-    """The code a run depends on: the experiment's entry script, the helpers in lib/ in its
-    language, and every repository path the entry script names with exp_path(...), except
-    submodules, which inputs() pins by commit instead."""
-    roots = [p for p in named_paths(exp) if not _is_submodule(p)]
-    for entry in ENTRIES:
-        if (exp / entry).is_file():
-            roots.append(exp / entry)
-            roots += LIB.rglob("*" + Path(entry).suffix)
-    files = set()
-    for root in roots:
-        candidates = [root] if root.is_file() else root.rglob("*")
-        files.update(p for p in candidates
-                     if p.is_file() and "__pycache__" not in p.parts and p.suffix not in (".asv", ".pyc"))
-    return sorted(files)
-
-
 def inputs(exp: Path) -> dict:
-    """Everything a run's outputs follow from, by path: SHA-256 of its config and code, the
-    commit of each submodule it names, and the dataset's checksum as data/README.md declares it
-    (run.py checks the file against it)."""
-    files = [exp / "config.json"] + code_files(exp)
-    found = {_rel(p): _text_sha256(p) for p in files}
-    found.update({_rel(p): _submodule_state(p) for p in submodules(exp)})
+    """Pin code and configuration by content, submodules by commit and data by declared checksum."""
+    found = {}
+    for root in sorted(named_paths(exp)):
+        if _is_submodule(root):
+            found[_rel(root)] = _submodule_state(root)
+            continue
+        files = [root] if root.is_file() else sorted(root.rglob("*"))
+        for path in files:
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix not in (".asv", ".pyc"):
+                found[_rel(path)] = _text_sha256(path)
     row = datasets().get(_config(exp).get("dataset"))
     if row:
         found[f"data/{row['file']}"] = row["sha-256"]
@@ -422,8 +357,8 @@ def run(exp: Path):
 
     head_path = prepare_data(cfg)
     if entry == "main.R":
-        for path in submodules(exp):
-            if (path / "DESCRIPTION").is_file():
+        for path in named_paths(exp):
+            if _is_submodule(path) and (path / "DESCRIPTION").is_file():
                 prepare_r_package(path)
 
     stage_root = exp / "out.tmp"
@@ -566,7 +501,7 @@ def build_report() -> tuple[str, str]:
                     inside = sum(int(r["inside_simulations"]) for r in rows_v)
                     total = sum(int(r["scales"]) for r in rows_v)
                     parts.append(f"{label} {inside} of {total}")
-            conclusion = ("Scales where the log's wavelet variance lies within 20 series simulated from the model, "
+            conclusion = (f"Scales where the log's wavelet variance lies within {cfg['simulations']} series simulated from the model, "
                           "over the three axes: " + "; ".join(parts) + ".")
         rows.append(f"| [{_exp_id(exp)}]({exp.name}/) | {title} | {cfg['dataset']}, {_window(cfg)} | {cfg['status']} "
                     f"| {last} | {conclusion} |")
@@ -635,22 +570,13 @@ def build_report() -> tuple[str, str]:
                 lines.append("")
             for png in sorted((exp / "out").glob(f"{sensor}*.png")):
                 lines += [f"**{_exp_id(exp)}:** `{png.name}`", "", f"![{exp.name} {png.stem}]({_rel(png)})", ""]
-    for exp, cfg, _, _, _, _ in runs:
-        drift = _read_csv(exp / "out/drift.csv")
-        if drift:
-            lines.extend(_drift_report(exp, cfg, drift))
-        correction = _read_csv(exp / "out/correction.csv")
-        if correction:
-            lines.extend(_correction_report(exp, cfg, correction))
-        attitude = _read_csv(exp / "out/attitude.csv")
-        if attitude:
-            lines.extend(_attitude_report(exp, cfg, attitude))
-        ins = _read_csv(exp / "out/ins.csv")
-        if ins:
-            lines.extend(_ins_report(exp, cfg, ins))
-        check = _read_csv(exp / "out/wv_check.csv")
-        if check:
-            lines.extend(_model_check_report(exp, cfg, check))
+    reports = {"drift.csv": _drift_report, "correction.csv": _correction_report,
+               "attitude.csv": _attitude_report, "ins.csv": _ins_report, "wv_check.csv": _model_check_report}
+    for exp, cfg, *_ in runs:
+        for name, render in reports.items():
+            rows = _read_csv(exp / "out" / name)
+            if rows:
+                lines.extend(render(exp, cfg, rows))
     return "\n".join(lines), index
 
 
@@ -673,14 +599,9 @@ def _drift_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
         coverage = [f"{float(r[k]):.0%}" for k in ("datasheet_coverage", "gmwm_coverage")]
         lines.append("| " + " | ".join([r["axis"], r["horizon_s"], r["trials"], *scores, *coverage,
                                        _num(r["gmwm_log_score_gain"])]) + " |")
-    trial_path = exp / "out/drift_trials.csv"
-    plot_path = exp / "out/gyro_drift.png"
     lines.append("")
-    if trial_path.is_file():
-        lines += [f"[Per-trial drift and startup bias]({_rel(trial_path)})", ""]
-    if plot_path.is_file():
-        lines += [f"![Observed and predicted gyro drift]({_rel(plot_path)})", ""]
-    return lines
+    return lines + _output_links(exp, (("drift_trials.csv", "Per-trial drift and startup bias"),
+                                       ("gyro_drift.png", "Observed and predicted gyro drift")))
 
 
 def _output_links(exp: Path, outputs: tuple) -> list[str]:
@@ -739,7 +660,7 @@ def _model_check_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
     lines = [f"## {_exp_id(exp)} candidate gyro models {what} {cfg['dataset']}, {_window(cfg)}", ""]
     if fit:
         lines += ["Simulations: the scales where the log's Haar wavelet variance lies within the spread of "
-                  "20 series simulated from the model (Stebler et al. 2014, Sec. V). In 95% CI: the scales where "
+                  f"{cfg['simulations']} series simulated from the model (Stebler et al. 2014, Sec. V). In 95% CI: the scales where "
                   "the model's wavelet variance lies within the log's 95% interval.",
                   f"[Experiment setup]({_rel(exp / 'README.md')})", "",
                   "| Axis | Model | WN density [mdps/sqrt(Hz)] | GM terms, tc [s] / std [mdps] | RW K [mdps/sqrt(s)] | "

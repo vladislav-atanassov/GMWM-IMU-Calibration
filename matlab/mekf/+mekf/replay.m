@@ -26,13 +26,13 @@ w = 0;
 for k = 1:N
     if isEnd(k)
         w = w + 1;
-        [r, c] = mekf.window_error(s);
+        [r, c] = window_error(s);
         rot(w, :) = r.';
         cov(:, :, w) = c;
         s.window = [];
     end
     if isStart(k)
-        s = mekf.window_start(s, nargin > 7 && rereference);
+        s = window_start(s, nargin > 7 && rereference);
     end
     if still(k)
         [s, nis] = mekf.update_zero_rate(s, gyro(k, :));
@@ -45,4 +45,31 @@ end
 assert(w == W, "A window ends after the last sample");
 out = struct("rot", rot, "cov", cov, "nis_accel", nisAccel / N, ...
              "nis_zero", nisZero / max(1, nnz(still)), "s", s);
+end
+
+function s = window_start(s, rereference)
+% Start measuring the rotation the estimate accrues from now on (see window_error), keeping the
+% attitude, its covariance, and the cross-covariance C that predict and correct carry forward.
+% rereference true first zeroes heading's variance and covariances: heading feeds no other
+% state, so no estimate changes, and the window's heading covariance stays resolvable in float.
+if rereference
+    Rnb = mekf.quat_rotm(s.q);
+    v = Rnb(3, :).';
+    T = eye(size(s.P));
+    T(1:3, 1:3) = eye(3) - v * v.';
+    s.P = T * s.P * T.';
+end
+s.window = struct("q", s.q, "P", s.P(1:3, 1:3), "C", s.P(:, 1:3));
+end
+
+function [rot, cov] = window_error(s)
+% The rotation the estimate accrued since window_start, as a rotation vector [rad] in the
+% start's body frame, and the filter's covariance of its error. With q_true = q * Exp(dtheta)
+% at both ends, the true accrued rotation is rot + dtheta_end - dtheta_start to first order in
+% the errors and in rot, so the error rot - rot_true has covariance
+%   P_end + P_start - C - C',  C = Cov(dtheta_end, dtheta_start).
+w = s.window;
+rot = mekf.relative_rotation(w.q, s.q);
+C = w.C(1:3, :);
+cov = s.P(1:3, 1:3) + w.P - C - C.';
 end

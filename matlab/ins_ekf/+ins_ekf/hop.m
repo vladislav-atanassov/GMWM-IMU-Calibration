@@ -13,29 +13,23 @@ function h = hop(cfg, fs, n)
 % specific force that, rotated by the attitude at the interval's start, gives its velocity change.
 g = 9.81;
 dt = 1 / fs;
-t = (0:n-1).' / fs;
 sub = 16;
 tf = (0:(n-1)*sub).' / (fs * sub);
-af = accel_ned(tf - cfg.pad_s, cfg, g);
+[af, envelope] = accel_ned(tf - cfg.pad_s, cfg, g);
 vf = cumtrapz(tf, af);
 pf = cumtrapz(tf, vf);
-h.t = t;
-h.v = vf(1:sub:end, :);
-h.p = pf(1:sub:end, :);
-a = af(1:sub:end, :);
-tau = t - cfg.pad_s;
-w = cfg.ramp_s;
-env = smooth_step(tau - w, w) .* (1 - smooth_step(tau - (cfg.flight_breaks_s(end) - w), w));
-psi = deg2rad(cfg.heading_deg + cfg.roll_amplitude_deg * env .* sin(2 * pi * tau / cfg.roll_period_s));
-h.R = zeros(3, 3, n);
-for k = 1:n
-    z = -(a(k, :).' - [0; 0; g]);
-    z = z / norm(z);
-    x = [cos(psi(k)); sin(psi(k)); 0];
-    x = x - (x.' * z) * z;
-    x = x / norm(x);
-    h.R(:, :, k) = [x, cross(z, x), z];
-end
+samples = 1:sub:numel(tf);
+h.t = tf(samples);
+h.v = vf(samples, :);
+h.p = pf(samples, :);
+a = af(samples, :);
+roll = cfg.roll_amplitude_deg * envelope(samples) .* sin(2 * pi * (h.t - cfg.pad_s) / cfg.roll_period_s);
+psi = deg2rad(cfg.heading_deg + roll);
+% Form the body axes by projecting the heading onto the thrust plane.
+z = normalize([0 0 g] - a, 2, "norm");
+x = [cos(psi), sin(psi), zeros(n, 1)];
+x = normalize(x - dot(x, z, 2) .* z, 2, "norm");
+h.R = permute(cat(3, x, cross(z, x, 2), z), [2 3 1]);
 gyro = zeros(n, 3);
 accel = repmat([0, 0, -g], n, 1);
 for k = 2:n
@@ -47,7 +41,7 @@ h.gyro = gyro .* bno;
 h.accel = accel .* bno;
 end
 
-function a = accel_ned(tau, cfg, g)
+function [a, env] = accel_ned(tau, cfg, g)
 w = cfg.ramp_s;
 b = cfg.flight_breaks_s;
 up = zeros(size(tau));

@@ -10,17 +10,17 @@ side by side.
 | ID | Experiment | Data | Status | Last run | Conclusion |
 | --- | --- | --- | --- | --- | --- |
 | [E01](E01-imu01-haar-gmwm/) | E01: Haar GMWM from step 1 on the real gyro | imu_static_01, 2.8 to 9.5 h | draft | 2026-11-04, historical inputs | White noise is 3.3 to 3.6 mdps/sqrt(Hz) on every axis, under the datasheet's typical 5. White noise + 2 Gauss-Markov + random walk leaves gy and gz outside their 95% intervals between about 20 and 500 s. |
-| [E02](E02-imu01-simts-gmwm/) | E02: simts GMWM on the real gyro, with intervals and a fit test | imu_static_01, 2.8 to 9.5 h | draft | 2026-11-06, current | simts matches E01's white noise on gy and gz to about 1% (3.30 and 3.64 mdps/sqrt(Hz)), but its weights let gx's 34 Hz tone set gx's (4.56). The J test rejects white noise + 2 Gauss-Markov + random walk on every axis (p ≈ 0), so the model needs another term whichever implementation fits it. |
-| [E03](E03-imu02-full-gmwm/) | E03: Full-covariance Haar GMWM on the second static log | imu_static_02, 4 to 5 h | draft | 2026-11-20, current | WIC selected WN + GM + GM + RW on every axis. |
-| [E04](E04-imu01-full-gmwm/) | E04: Full-covariance Haar GMWM on E01's static gyro data | imu_static_01, 2.8 to 9.5 h | draft | 2026-11-20, current | WIC selections by axis are in RESULTS.md. |
-| [E05](E05-imu02-gyro-drift/) | E05: Predict stationary gyro drift with a board-specific noise model | imu_static_02, 4 to 5 h | draft | 2026-11-20, current | GMWM improved the drift prediction score in 11 of 12 axis–horizon comparisons. |
-| [E06](E06-imu02-gyro-bias-correction/) | E06: Does GMWM reduce gyro angle error after bias correction? | imu_static_02, 6.55 to 7.5 h | draft | 2026-11-20, current | GMWM beat every baseline in 6 of 9 axis–horizon comparisons. |
-| [E07](E07-imu02-long-window-bias-correction/) | E07: Repeat the gyro correction test on one longer window | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-11-20, current | GMWM beat every baseline in 9 of 9 axis–horizon comparisons. |
-| [E08](E08-imu02-attitude-ekf/) | E08: Does the GMWM gyro model improve an attitude filter? | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, current | The GMWM gyro model reduced attitude RMSE in 9 of 9 axis–horizon comparisons. Its 95% intervals covered 85% to 96% of windows, the datasheet model's 24% to 83%. |
-| [E09](E09-imu02-ins-ekf-hop/) | E09: Integrate the GMWM gyro model into an existing INS EKF and fly it on an emulated hop | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, current | GMWM gyro model against the datasheet's in the same filter: tilt RMSE 0.0763° against 0.154°, horizontal position at the end of the GNSS outage 7.21 m against 9.17 m. Its 95% regions covered 85% to 100% of samples, the datasheet model's 25% to 100%. |
-| [E10](E10-imu01-candidate-models/) | E10: Candidate gyro models on the fit log, checked against simulations | imu_static_01, 2.8 to 9.5 h | draft | 2026-12-01, current | Scales where the log's wavelet variance lies within 20 series simulated from the model, over the three axes: Datasheet 1 of 57; Allan variance 9 of 57; GMWM WN + RW 1 of 57; GMWM WN + GM + RW 3 of 57; GMWM WN + 2 GM + RW 8 of 57. |
-| [E11](E11-imu01-candidate-models-diagonal/) | E11: Candidate gyro models on the fit log with diagonal weights, checked against simulations | imu_static_01, 2.8 to 9.5 h | draft | 2026-11-30, current | Scales where the log's wavelet variance lies within 20 series simulated from the model, over the three axes: Datasheet 1 of 57; Allan variance 10 of 57; GMWM WN + RW 5 of 57; GMWM WN + GM + RW 5 of 57; GMWM WN + 2 GM + RW 20 of 57. |
-| [E12](E12-imu02-candidate-models-hop/) | E12: E11's candidate gyro models in the same navigation filter on an emulated hop | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, current | Tilt RMSE over the climb, and 95% coverage over every quantity, by gyro model: Datasheet 0.154° (25% to 100%); Allan variance 0.0879° (70% to 100%); GMWM WN + RW 0.113° (25% to 100%); GMWM WN + GM + RW 0.0947° (65% to 100%); GMWM WN + 2 GM + RW 0.0803° (80% to 100%). |
+| [E02](E02-imu01-simts-gmwm/) | E02: simts GMWM on the real gyro, with intervals and a fit test | imu_static_01, 2.8 to 9.5 h | draft | 2026-11-06, historical inputs | simts matches E01's white noise on gy and gz to about 1% (3.30 and 3.64 mdps/sqrt(Hz)), but its weights let gx's 34 Hz tone set gx's (4.56). The J test rejects white noise + 2 Gauss-Markov + random walk on every axis (p ≈ 0), so the model needs another term whichever implementation fits it. |
+| [E03](E03-imu02-full-gmwm/) | E03: Full-covariance Haar GMWM on the second static log | imu_static_02, 4 to 5 h | draft | 2026-11-20, historical inputs | WIC selected WN + GM + GM + RW on every axis. |
+| [E04](E04-imu01-full-gmwm/) | E04: Full-covariance Haar GMWM on E01's static gyro data | imu_static_01, 2.8 to 9.5 h | draft | 2026-11-20, historical inputs | WIC selections by axis are in RESULTS.md. |
+| [E05](E05-imu02-gyro-drift/) | E05: Predict stationary gyro drift with a board-specific noise model | imu_static_02, 4 to 5 h | draft | 2026-11-20, historical inputs | GMWM improved the drift prediction score in 11 of 12 axis–horizon comparisons. |
+| [E06](E06-imu02-gyro-bias-correction/) | E06: Does GMWM reduce gyro angle error after bias correction? | imu_static_02, 6.55 to 7.5 h | draft | 2026-11-20, historical inputs | GMWM beat every baseline in 6 of 9 axis–horizon comparisons. |
+| [E07](E07-imu02-long-window-bias-correction/) | E07: Repeat the gyro correction test on one longer window | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-11-20, historical inputs | GMWM beat every baseline in 9 of 9 axis–horizon comparisons. |
+| [E08](E08-imu02-attitude-ekf/) | E08: Does the GMWM gyro model improve an attitude filter? | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, historical inputs | The GMWM gyro model reduced attitude RMSE in 9 of 9 axis–horizon comparisons. Its 95% intervals covered 85% to 96% of windows, the datasheet model's 24% to 83%. |
+| [E09](E09-imu02-ins-ekf-hop/) | E09: Integrate the GMWM gyro model into an existing INS EKF and fly it on an emulated hop | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, historical inputs | GMWM gyro model against the datasheet's in the same filter: tilt RMSE 0.0763° against 0.154°, horizontal position at the end of the GNSS outage 7.21 m against 9.17 m. Its 95% regions covered 85% to 100% of samples, the datasheet model's 25% to 100%. |
+| [E10](E10-imu01-candidate-models/) | E10: Candidate gyro models on the fit log, checked against simulations | imu_static_01, 2.8 to 9.5 h | draft | 2026-12-01, historical inputs | Scales where the log's wavelet variance lies within 20 series simulated from the model, over the three axes: Datasheet 1 of 57; Allan variance 9 of 57; GMWM WN + RW 1 of 57; GMWM WN + GM + RW 3 of 57; GMWM WN + 2 GM + RW 8 of 57. |
+| [E11](E11-imu01-candidate-models-diagonal/) | E11: Candidate gyro models on the fit log with diagonal weights, checked against simulations | imu_static_01, 2.8 to 9.5 h | draft | 2026-11-30, historical inputs | Scales where the log's wavelet variance lies within 20 series simulated from the model, over the three axes: Datasheet 1 of 57; Allan variance 10 of 57; GMWM WN + RW 5 of 57; GMWM WN + GM + RW 5 of 57; GMWM WN + 2 GM + RW 20 of 57. |
+| [E12](E12-imu02-candidate-models-hop/) | E12: E11's candidate gyro models in the same navigation filter on an emulated hop | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, historical inputs | Tilt RMSE over the climb, and 95% coverage over every quantity, by gyro model: Datasheet 0.154° (25% to 100%); Allan variance 0.0879° (70% to 100%); GMWM WN + RW 0.113° (25% to 100%); GMWM WN + GM + RW 0.0947° (65% to 100%); GMWM WN + 2 GM + RW 0.0803° (80% to 100%). |
 <!-- index:end -->
 
 ## Run
@@ -35,7 +35,7 @@ python experiments/run.py --check    # is everything ready to commit?
 ```
 
 It needs the `gmwm` package installed (`pip install -e .`), since it reads the logs with the
-same tables as the recorder, MATLAB for `main.m` experiments, and R for `main.R` experiments
+same decoder as the recorder, MATLAB for `main.m` experiments, and R for `main.R` experiments
 (see [R](#r)). The datasets go in `data/` (see [data/README.md](../data/README.md)).
 
 For each run, `run.py`:
@@ -52,7 +52,8 @@ For each run, `run.py`:
 
 `run.json` holds only what the run alone knows: when it ran, how long it took, the commit it started
 from, and `inputs`, the SHA-256 of everything its outputs follow from: `config.json`, the entry
-script, the helpers in `lib/` in its language, every path the entry script names with `exp_path(...)`,
+script, the decoder, the MATLAB reader for MATLAB runs, the helpers in `lib/` in its language,
+every path the entry script names with `exp_path(...)`,
 and the dataset (its checksum from `data/README.md`). A submodule it names, such as `external/simts`,
 is pinned by its commit instead, with `-dirty` when its files differ from that commit. A run cannot name the commit that will hold it, so `inputs` is what pins
 it. The generated report labels a run's inputs as historical when they differ from
@@ -165,6 +166,8 @@ columns or units, so every experiment's numbers compare directly.
 
 ### Full covariance and model selection
 
+In `lib/`, `select_gyro` fits and ranks candidates and computes intervals for the winner. `exp_gyro_wic` prepares the figures and CSVs. The `gmwm_*` and `wv_theory` functions translate the per-sample coefficients used by the recorded E01 and E10–E12 scripts.
+
 E03 and E04 first fit white noise + two Gauss-Markov processes + random walk with
 diagonal weights. They simulate from that fit to estimate the covariance of the
 overlapping Haar wavelet variances. Each candidate for the same axis is then
@@ -184,6 +187,13 @@ indicates lower estimated prediction loss within the same axis and dataset.
   selected model. The intervals condition on the selected model and its active
   parameters. Parameters on a boundary or with an unidentified correlation time
   can have empty intervals.
+
+The fitter optimizes scaled variance coefficients and log correlation times together,
+then solves for nonnegative coefficients at the chosen times. Different local minima
+can change the estimates. On E03, the 200-replicate check selected the same model on
+all axes. On y the objective fell from 161.03 to 156.80, the slow correlation time
+changed from 8.88 to 2.26 s, and K from 0.142 to 0.231 mdps/√s. The archived results
+retain the original estimates.
 
 The MATLAB fitter uses Optimization Toolbox. The experiments use Statistics
 and Machine Learning Toolbox for intervals and Parallel Computing Toolbox for

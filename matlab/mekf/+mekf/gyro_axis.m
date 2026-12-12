@@ -4,9 +4,9 @@ function p = gyro_axis(params, axisName)
 rows = params(params.sensor == "gyro" & params.axis == axisName, :);
 value = @(term, parameter) rows.value(rows.term == term & rows.parameter == parameter);
 p.density = sum(value("WN", "density"));
-p.K = sum(value("RW", "K"));
-terms = unique(rows.term(startsWith(rows.term, "GM")));
+terms = unique(rows.term(startsWith(rows.term, "GM"))).';
 p.tc = arrayfun(@(t) value(t, "tc"), terms);
 p.std = arrayfun(@(t) value(t, "std"), terms);
+p.K = sum(value("RW", "K"));
 assert(~isempty(rows), "No gyro %s rows", axisName);
 end

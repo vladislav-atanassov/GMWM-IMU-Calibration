@@ -13,17 +13,18 @@ here = fileparts(mfilename("fullpath"));
 testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(here, "..")));
 end
 
-function testQuaternionHelpersMatchToolbox(testCase)
+function testRotationsMatchToolbox(testCase)
 rng(1);
-for k = 1:50
+for v = [zeros(3, 1) 2*randn(3, 50)]
     p = unit(randn(4, 1));
-    q = unit(randn(4, 1));
-    v = 2 * randn(3, 1);
-    verifyEqual(testCase, mekf.quat_mul(p, q), compact(quaternion(p.') * quaternion(q.')).', AbsTol=1e-14);
-    verifyEqual(testCase, mekf.quat_rotm(q), rotmat(quaternion(q.'), "point"), AbsTol=1e-14);
-    verifyEqual(testCase, mekf.quat_exp(v), compact(quaternion(v.', "rotvec")).', AbsTol=1e-14);
-    q = q * sign(q(1));
-    verifyEqual(testCase, mekf.quat_log(q), rotvec(quaternion(q.')).', AbsTol=1e-12);
+    [q, reset] = mekf.rotate(p, v);
+    dq = quaternion(v.', "rotvec");
+    verifyEqual(testCase, q, compact(quaternion(p.') * dq).', AbsTol=1e-14);
+    verifyEqual(testCase, reset, rotmat(dq, "frame"), AbsTol=1e-14);
+    % q and -q represent the same attitude. Compare the shortest rotation.
+    coeff = compact(dq);
+    shortest = quaternion(coeff * sign(coeff(1)));
+    verifyEqual(testCase, mekf.relative_rotation(p, q), rotvec(shortest).', AbsTol=1e-12);
 end
 end
 
@@ -31,8 +32,9 @@ function testRightJacobianMatchesFiniteDifferences(testCase)
 rng(2);
 for v = [2 * randn(3, 20), 1e-7 * randn(3, 5)]
     d = 1e-7 * randn(3, 1);
-    exact = mekf.quat_log(mekf.quat_mul(mekf.quat_conj(mekf.quat_exp(v)), mekf.quat_exp(v + d)));
-    verifyLessThan(testCase, norm(mekf.so3_jr(v) * d - exact) / norm(d), 1e-6);
+    [q, ~, J] = mekf.rotate([1;0;0;0], v);
+    exact = mekf.relative_rotation(q, compact(quaternion((v+d).', "rotvec")).');
+    verifyLessThan(testCase, norm(J * d - exact) / norm(d), 1e-6);
 end
 end
 
@@ -51,8 +53,8 @@ for still = [false true]
         [qt, bt, gt] = truth_from(s, dx);
         [s1, Phi] = mekf.predict(s, gyro, still);
         rate = ~still * (gyro - bt - model.E * gt);
-        qt = mekf.quat_mul(qt, mekf.quat_exp(rate * s.dt));
-        dx1 = [mekf.quat_log(mekf.quat_mul(mekf.quat_conj(s1.q), qt)); bt - s1.b; model.gm_phi .* gt - s1.g];
+        qt = compact(quaternion(qt.') * quaternion(rate.' * s.dt, "rotvec")).';
+        dx1 = [mekf.relative_rotation(s1.q, qt); bt - s1.b; model.gm_phi .* gt - s1.g];
         verifyLessThan(testCase, norm(dx1 - Phi * dx) / norm(dx1), 1e-4);
     end
 end
@@ -64,7 +66,7 @@ model = mekf.gyro_model(board_profile(), 104);
 for k = 1:20
     s = mekf.init(unit(randn(4, 1)), model, 0.01, 0.01);
     [~, ~, H] = mekf.update_accel(s, [0 0 1], 1e-3);
-    h = @(d) row3(mekf.quat_rotm(mekf.quat_mul(s.q, mekf.quat_exp(d))));
+    h = @(d) row3(rotmat(quaternion(s.q.') * quaternion(d.', "rotvec"), "point"));
     J = zeros(3);
     for i = 1:3
         e = zeros(3, 1);
@@ -87,19 +89,19 @@ s = mekf.init(unit(randn(4, 1)), model, deg2rad(2), deg2rad(0.5));
 s.b = deg2rad([0.2; -0.1; 0.3]);
 n = size(s.P, 1);
 x0 = chol(s.P, "lower") * randn(n, M);
-Q = qmul_many(repmat(s.q, 1, M), qexp_many(x0(1:3, :)));
+Q = quaternion(s.q.') .* quaternion(x0(1:3, :).', "rotvec");
 B = s.b + x0(4:6, :);
 G = s.g + x0(7:end, :);
 for k = 1:2*fs
     t = (k - 1) / fs;
     gyro = [1.5 * sin(2*pi*0.7*t); 2 * cos(2*pi*0.4*t); 1.0];
     W = gyro - B - model.E * G - sqrt(model.R) .* randn(3, M);
-    Q = qmul_many(Q, qexp_many(W / fs));
+    Q = Q .* quaternion(W.' / fs, "rotvec");
     B = B + sqrt(model.q_rw) .* randn(3, M);
     G = model.gm_phi .* G + sqrt(model.gm_var .* (1 - model.gm_phi.^2)) .* randn(numel(s.g), M);
     s = mekf.predict(s, gyro, false);
 end
-err = [qlog_many(qmul_many(repmat(mekf.quat_conj(s.q), 1, M), Q)); B - s.b; G - s.g];
+err = [rotvec(conj(quaternion(s.q.')) .* Q).'; B - s.b; G - s.g];
 nees = sum(err .* (s.P \ err), 1);
 verifyLessThan(testCase, abs(mean(nees) - n), 3 * sqrt(2 * n / M));
 end
@@ -120,15 +122,14 @@ checks = fs:fs:N;
 nees = zeros(numel(checks), M);
 t = (0:N-1).' / fs;
 for r = 1:M
-    rate = [0.6 * sin(2*pi*0.13*t + 2*pi*rand), 0.5 * sin(2*pi*0.21*t + 2*pi*rand), ...
-            0.8 * sin(2*pi*0.07*t + 2*pi*rand)];
+    rate = rotation_rates(t);
     s = mekf.init(unit(randn(4, 1)), model, deg2rad([0.05 2]), deg2rad(0.5));
     sim = simulate(s, model, accelSd, rate);
     c = 1;
     for k = 1:N
         s = mekf.update_accel(s, sim.accel(k, :), accelSd);
         if k == checks(c)
-            e = [mekf.quat_log(mekf.quat_mul(mekf.quat_conj(s.q), sim.q(k, :).')); ...
+            e = [mekf.relative_rotation(s.q, sim.q(k, :).'); ...
                  sim.b(k, :).' - s.b; sim.g(k, :).' - s.g];
             nees(c, r) = e.' * (s.P \ e);
             c = min(c + 1, numel(checks));
@@ -156,8 +157,7 @@ accelSd = accel_sd(fs);
 t = (0:N-1).' / fs;
 nees = zeros(M, 1);
 for r = 1:M
-    rate = [0.6 * sin(2*pi*0.13*t + 2*pi*rand), 0.5 * sin(2*pi*0.21*t + 2*pi*rand), ...
-            0.8 * sin(2*pi*0.07*t + 2*pi*rand)];
+    rate = rotation_rates(t);
     s = mekf.init(unit(randn(4, 1)), model, deg2rad(2), deg2rad(0.5));
     sim = simulate(s, model, accelSd, rate);
     for k = 1:N
@@ -167,7 +167,7 @@ for r = 1:M
         end
     end
     v = row3(mekf.quat_rotm(s.q));
-    e = mekf.quat_log(mekf.quat_mul(mekf.quat_conj(s.q), sim.q(N, :).'));
+    e = mekf.relative_rotation(s.q, sim.q(N, :).');
     nees(r) = (v.' * e)^2 / (v.' * s.P(1:3, 1:3) * v);
 end
 bounds = 2 * gammaincinv([0.005 0.995], M / 2) / M;
@@ -189,7 +189,7 @@ accelSd = accel_sd(fs);
 M = 25;
 z = struct("model", [], "datasheet", []);
 for r = 1:M
-    level = mekf.quat_exp([deg2rad(2) * randn(2, 1); 2 * pi * rand]);
+    level = compact(quaternion([deg2rad(2) * randn(1, 2), 2 * pi * rand], "rotvec")).';
     s = mekf.init(level, model, deg2rad([0.05 1]), deg2rad(0.5));
     sim = simulate(s, model, accelSd, zeros(N, 3));
     for name = ["model" "datasheet"]
@@ -210,6 +210,10 @@ verifyLessThan(testCase, covered, 0.98);
 verifyLessThan(testCase, mean(abs(z.datasheet(:, 3)) < 1.96), 0.8);
 end
 
+function rate = rotation_rates(t)
+rate = [0.6 0.5 0.8] .* sin(2*pi * (t * [0.13 0.21 0.07] + rand(1, 3)));
+end
+
 function sim = simulate(s, model, accelSd, rate)
 % Truth for the filter s: it starts at s's estimate plus a draw from s.P, rotates at rate
 % (N x 3, rad/s, held over each sample), and the sensors read it through model's noise.
@@ -223,22 +227,20 @@ for j = 1:numel(g0)
     e = sqrt(model.gm_var(j) * (1 - model.gm_phi(j)^2)) * randn(N - 1, 1);
     g(:, j) = filter(1, [1 -model.gm_phi(j)], [g0(j); e]);
 end
-q = repmat(q0.', N, 1);
+q = repmat(quaternion(q0.'), N, 1);
 if any(rate, "all")
+    dq = quaternion(rate / fs, "rotvec");
     for k = 1:N-1
-        q(k+1, :) = mekf.quat_mul(q(k, :).', mekf.quat_exp(rate(k, :).' / fs)).';
+        q(k+1) = q(k) * dq(k);
     end
 end
-accel = zeros(N, 3);
-for k = 1:N
-    accel(k, :) = row3(mekf.quat_rotm(q(k, :).')).' + accelSd * randn(1, 3);
-end
+accel = rotateframe(q, [0 0 1]) + accelSd * randn(3, N).';
 gyro = rate + b + g * model.E.' + sqrt(model.R.') .* randn(N, 3);
-sim = struct("q", q, "b", b, "g", g, "gyro", gyro, "accel", accel);
+sim = struct("q", compact(q), "b", b, "g", g, "gyro", gyro, "accel", accel);
 end
 
 function [q, b, g] = truth_from(s, dx)
-q = mekf.quat_mul(s.q, mekf.quat_exp(dx(1:3)));
+q = compact(quaternion(s.q.') * quaternion(dx(1:3).', "rotvec")).';
 b = s.b + dx(4:6);
 g = s.g + dx(7:end);
 end
@@ -285,22 +287,4 @@ end
 
 function v = row3(R)
 v = R(3, :).';
-end
-
-function R = qmul_many(P, Q)
-pw = P(1, :); pv = P(2:4, :); qw = Q(1, :); qv = Q(2:4, :);
-R = [pw .* qw - sum(pv .* qv, 1); pw .* qv + qw .* pv + cross(pv, qv, 1)];
-end
-
-function Q = qexp_many(V)
-a = vecnorm(V);
-s = sin(a / 2) ./ a;
-s(a == 0) = 0.5;
-Q = [cos(a / 2); s .* V];
-end
-
-function V = qlog_many(Q)
-Q = Q .* sign(Q(1, :));
-s = vecnorm(Q(2:4, :));
-V = 2 * atan2(s, Q(1, :)) ./ s .* Q(2:4, :);
 end

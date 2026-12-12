@@ -71,15 +71,15 @@ E10 to E12 compare the models the way Stebler et al. (2014) and Zhao & Zhao (202
 │               ├── Stream/           sends stream packets over USB CDC ACM
 │               └── main.c
 ├── matlab/
-│   ├── wavelets/                     Haar wavelet variance, model wavelet variances, GMWM fit
+│   ├── wavelets/                     fit, simulate and evaluate gyro noise profiles
 │   ├── mekf/                         attitude EKF from gyro and accelerometer with a GMWM gyro model, and its tests
 │   ├── ins_ekf/                      builds and replays firmware/ins_ekf; writes its gyro model; emulates a hop
-│   ├── read_packets.m                reads the stream
+│   ├── record_imu.m                  captures a fixed duration of samples with the Python recorder
 │   ├── emulated_imu.m                fits GMWM to the emulated IMU: recorded or simulated
 │   ├── imu_noise.m                   records a short static log from the XIAO and plots its noise
-│   ├── read_imu_log.m                reads an IMU log from gmwm record
+│   ├── read_imu_log.m                loads a raw recording or decoded dataset
 │   └── view_imu_log.m                plots an IMU log and its wavelet variance
-├── experiments/                      one folder per experiment: question, config, script, outputs
+├── experiments/                      one folder per experiment with its config and outputs
 │   ├── run.py                        runs an experiment and rebuilds RESULTS.md
 │   └── lib/                          helpers the experiment scripts call
 ├── RESULTS.md                        every experiment's results side by side (generated)
@@ -88,7 +88,7 @@ E10 to E12 compare the models the way Stebler et al. (2014) and Zhao & Zhao (202
 │   ├── simts/                        submodule: SMAC-Group's R package with the reference GMWM
 │   └── stm32_ekf/                    submodule: the INS/GNSS EKF that E09 and E12 patch and fly
 ├── tools/
-│   └── gmwm/                         Python CLI: build and flash the Nucleo; monitor and record either board
+│   └── gmwm/                         builds and flashes the Nucleo, records and decodes both streams
 ├── presentation/                     lecture on wavelets and GMWM (PDF, in Bulgarian)
 ├── assets/
 └── .githooks/
@@ -102,7 +102,7 @@ You need:
 - STM32CubeProgrammer, to flash through the board's ST-LINK
 - nRF Connect SDK v3.2.1 and its toolchain, for the XIAO. The nRF Connect for VS Code extension installs both (to `C:/ncs` by default), and it works in Cursor too
 - Python 3.10 or newer
-- MATLAB R2019b or newer, for `serialport`
+- MATLAB with Optimization Toolbox for calibration (tested on R2025a). [Full covariance experiments](experiments/README.md#full-covariance-and-model-selection) have additional dependencies.
 - R 4.5 and Rtools45, for the experiments that use simts (see [experiments/README.md](experiments/README.md#r))
 - clang-format 21 or newer, for the pre-commit hook
 
@@ -178,11 +178,17 @@ python -m gmwm record data/imu_static_01.bin -t 3h
 
 For GMWM, keep the board still and keep its temperature steady. Reset it just before recording, since the gyro bias settles after power-up. Close the monitor first, since the COM port has one owner.
 
-Then, in MATLAB from `matlab/`:
+MATLAB calls `python -m gmwm` for raw files and live capture. Install the package in the Python environment on MATLAB's system path. For repeated analyses, decode once from the repository root.
+
+```sh
+python -m gmwm decode data/imu_static_01.bin data/cache/steady.json --window 10080 34200
+```
+
+From `matlab/`, either of these reads the same samples. Keep the decoded JSON and its companion sample file together.
 
 ```matlab
-imu = read_imu_log("../data/imu_static_01.bin");   % gyro [dps], accel [g], temp [degC], fs, lost
-imu = read_imu_log("../data/imu_static_01.bin", [2.8 9.5] * 3600);   % only 2.8 h to 9.5 h into the log
+imu = read_imu_log("../data/imu_static_01.bin", [2.8 9.5] * 3600);
+imu = read_imu_log("../data/cache/steady.json");  % loads directly in MATLAB
 ```
 
 The optional window keeps one part of the log, in seconds since its first sample. Use it to drop the warm-up and any stretch with vibration or a temperature ramp, because both bias the wavelet variance. The log itself stays as recorded.
@@ -190,6 +196,30 @@ The optional window keeps one part of the log, in seconds since its first sample
 `view_imu_log.m` plots a log against time, plus each axis's Haar wavelet variance. Set `window` at its top. Check that `imu.lost` is 0 before you fit: `gyro` and `accel` run straight across any gaps.
 
 ## Run GMWM
+
+For a stationary recording, fit each axis in degrees per second. The three profiles can go straight into the attitude filter or the INS header writer.
+
+```matlab
+addpath("wavelets", "mekf");
+assert(imu.lost == 0);
+profile = arrayfun(@(a) fit_gyro(imu.gyro(:,a), imu.fs), 1:3);
+noise = mekf.gyro_model(profile, imu.fs);
+```
+
+`fit_gyro(rate, fs, nGM)` fits white noise, zero to two Gauss–Markov processes (default two), and a random walk with diagonal weights. Each axis has four fields.
+
+| Field | Physical quantity | Unit |
+| --- | --- | --- |
+| `density` | One-sided white noise density | mdps/√Hz |
+| `tc` | Correlation times, fastest first | s |
+| `std` | Stationary standard deviations in the same order | mdps |
+| `K` | Random walk coefficient | mdps/√s |
+
+`simulate_gyro(profile(1), imu.fs, N)` generates N rates in dps. `gyro_wvar(profile(1), tau, imu.fs)` predicts the Haar variance in dps² for widths in samples.
+
+If you already have Haar variances, `fit_gyro_wvar(nu2, tau, V, fs, nGM, walk)` returns the same profile. Pass the variances in dps², widths in samples, and either the diagonal or the full covariance of the estimates in dps⁴. Set `walk` to `false` to omit the random walk. See [full covariance and model selection](experiments/README.md#full-covariance-and-model-selection) for bootstrap weighting and intervals.
+
+### Emulator check
 
 Run `matlab/emulated_imu.m` from `matlab/`. Set `source` at the top:
 
@@ -208,10 +238,11 @@ The experiment settings (sample rate, signal, noise processes, seed) are in `fir
 `matlab/mekf/` is a multiplicative EKF for attitude from gyro and accelerometer. Its state is the attitude error, the gyro bias, and one state per Gauss–Markov term, so it uses a GMWM noise profile as fitted. Run its tests from the repository root:
 
 ```sh
-matlab -batch "runtests('matlab/mekf/tests')"
+python -m unittest discover -s tools/tests
+matlab -batch "assertSuccess(runtests({'matlab/tests','matlab/mekf/tests'}))"
 ```
 
-They take under a minute and need the Navigation or Sensor Fusion and Tracking Toolbox for MATLAB's `quaternion` class. They check the filter against references that share none of its code: the quaternion class, exact nonlinear propagation, and finite differences. Monte Carlo runs on data simulated from the filter's own model check that its errors match its covariance. On the same data, a filter built from the datasheet's noise model must fail that check.
+The filter tests use MATLAB's `quaternion` class from Navigation Toolbox or Sensor Fusion and Tracking Toolbox. They check the filter against exact nonlinear propagation and finite differences. Monte Carlo runs on data simulated from the filter's own model check that its errors match its covariance. On the same data, a filter built from the datasheet's noise model must fail that check.
 
 ## Lecture
 

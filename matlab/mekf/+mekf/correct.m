@@ -14,13 +14,10 @@ P = IKH * P * IKH.' + K * R * K.'; % Joseph form
 % Fold in: q_true = q * Exp(dtheta), so the new estimate is q * Exp(dtheta_hat), and the attitude
 % covariance turns with the frame by Exp(-dtheta_hat), which keeps heading unobservable. The
 % first-order reset I - skew(dtheta_hat)/2 does not, and makes the filter overconfident in heading.
-dth = dx(1:3);
-s.q = mekf.quat_mul(s.q, mekf.quat_exp(dth));
-s.q = s.q / norm(s.q);
+G = eye(size(P));
+[s.q, G(1:3, 1:3)] = mekf.rotate(s.q, dx(1:3));
 s.b = s.b + dx(4:6);
 s.g = s.g + dx(7:end);
-G = eye(size(P));
-G(1:3, 1:3) = mekf.quat_rotm(mekf.quat_exp(-dth));
 s.P = G * P * G.';
 s.P = (s.P + s.P.') / 2;
 if ~isempty(s.window)

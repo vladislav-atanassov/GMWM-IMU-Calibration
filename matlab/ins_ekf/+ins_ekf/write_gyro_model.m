@@ -8,20 +8,11 @@ function write_gyro_model(path, axes, fs, bias_sd_dps)
 % bias_sd_dps is the bias's standard deviation at start, which GMWM cannot give (the wavelet
 % variance ignores a constant).
 mdps = pi / 180e3;
-R = zeros(1, 3);
-rw = zeros(1, 3);
-gmAxis = zeros(1, 0);
-gmTc = zeros(1, 0);
-gmVar = zeros(1, 0);
-for a = 1:3
-    R(a) = (axes(a).density * mdps)^2 * fs / 2;
-    rw(a) = (axes(a).K * mdps)^2;
-    for j = 1:numel(axes(a).tc)
-        gmAxis(end+1) = a - 1; %#ok<AGROW>
-        gmTc(end+1) = axes(a).tc(j); %#ok<AGROW>
-        gmVar(end+1) = (axes(a).std(j) * mdps)^2; %#ok<AGROW>
-    end
-end
+R = ([axes.density] * mdps).^2 * fs / 2;
+rw = ([axes.K] * mdps).^2;
+gmAxis = repelem(0:2, arrayfun(@(p) numel(p.tc), axes));
+gmTc = [axes.tc];
+gmVar = ([axes.std] * mdps).^2;
 n = numel(gmTc);
 if n == 0
     gmAxis = 0;

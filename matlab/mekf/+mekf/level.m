@@ -9,6 +9,6 @@ c = u(3);
 if s < 1e-12
     q = [1; 0; 0; 0] * (c > 0) + [0; 1; 0; 0] * (c <= 0);
 else
-    q = mekf.quat_exp(atan2(s, c) * axis / s);
+    q = mekf.rotate([1; 0; 0; 0], atan2(s, c) * axis / s);
 end
 end

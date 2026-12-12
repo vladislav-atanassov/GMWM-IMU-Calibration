@@ -33,20 +33,15 @@ ylabel("temperature [degC]");
 xlabel("time [min]");
 
 % The wavelet variance against tau in seconds
-J = floor(log2(N)) - 2;
 units = struct("gyro", "dps", "accel", "g");
 figure;
 tiledlayout(1, 2);
 for sensor = ["gyro" "accel"]
     nexttile;
-    hold on;
-    for axis = 1:3
-        [nu2, tau] = haar_wvar(imu.(sensor)(:, axis), J);
-        plot(tau / imu.fs, nu2, "o-", "DisplayName", char('w' + axis)); % x y z
-    end
-    set(gca, "XScale", "log", "YScale", "log");
+    [nu2, tau] = haar_wvar(imu.(sensor));
+    loglog(tau / imu.fs, nu2, "o-");
     grid on;
-    legend("Location", "southwest");
+    legend("x", "y", "z", "Location", "southwest");
     xlabel("\tau [s]");
     ylabel("\nu^2 [" + units.(sensor) + "^2]");
     title(sensor + " wavelet variance");

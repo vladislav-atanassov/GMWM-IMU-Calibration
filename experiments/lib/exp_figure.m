@@ -4,5 +4,8 @@ function exp_figure(fig, name)
 if ~isMATLABReleaseOlderThan("R2025a")
     theme(fig, "light");
 end
+for ax = findall(fig, "Type", "axes").'
+    ax.Toolbar.Visible = "off";
+end
 exportgraphics(fig, fullfile(getenv("EXP_OUT"), name + ".png"), "Resolution", 150);
 end
