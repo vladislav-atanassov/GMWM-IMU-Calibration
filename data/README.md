@@ -11,8 +11,11 @@ limit. Ask the author for a copy.
 | --- | --- | --- | --- | --- | --- | --- |
 | imu_static_01 | imu_static_01.bin | 54,154,000 B | 0654d130f12efd50e960e3fb1c021c876a47f3224b1ea98a5d4ff90737831bc0 | 2026-11-04, about 09:52 to 21:27 | 11.57 h, 135,385 blocks, 0 lost | 104 Hz, ±125 dps, ±2 g |
 | imu_static_02 | imu_static_02.bin | 37,536,400 B | 46bd5d8e542cdb13a6303bf24e4770f7614bfc99c23e6311ab2777ec237e8498 | 2026-11-20, ended about 18:10 | 8.02 h, 93,841 blocks, 0 lost | 104 Hz, ±125 dps, ±2 g |
+| emulated_imu_02 | emulated_imu_02.bin | 18,195,268 B | 8e6bdfcba01f19a5f8b1fba10cc5921e98457fff86e0fcfc6b6f27941574df35 | 2026-12-17, about 23:17 to 00:32 | 4496 s, 17,563 blocks, 0 lost | 1 kHz emulator, noise seed 2 |
 
-`emulated_imu.mat` is in git: the step 1 recording of the emulated IMU (see the main README).
+`emulated_imu.mat` is in git: the step 1 recording of the emulated IMU (see the main README),
+1124 s with noise seed 1. `emulated_imu_02.mat` holds the same variables decoded from
+`emulated_imu_02.bin`, plus `seed`, so `matlab/emulated_imu.m` reads it when `file` names it.
 
 ## imu_static_01
 
@@ -46,3 +49,20 @@ What it shows, from a check of the whole log:
   returned in the final 16 min. All times are measured from the first logged packet.
 - Narrowband peaks persist in the quiet window. The strongest are around 17.5 Hz
   on gx and ay, and 42 Hz on gy and az. The 34 Hz peak on gx is also visible.
+
+## emulated_imu_02
+
+The second recording of the emulated IMU, four times as long as `emulated_imu.mat`: 4496 s
+at 1 kHz, as many samples as 12 h at 104 Hz. Recorded with
+`python -m gmwm record data/emulated_imu_02.bin --sample-time 4496s` from the emulator
+firmware with `seed = 2U` in `signal_gen_config.h`. Every other setting is the one
+`emulated_imu.mat` was recorded with. A different seed gives noise independent of the first
+recording's, so the first recording and this one's four 1124 s quarters are five independent
+records of the same model.
+
+- The board was reset about 3 s before the first recorded block (seq 11), so the random walk
+  starts near 0.
+- Nothing clips: the noisy channel stays between 12,808 and 59,212 ADC counts (DAC codes
+  800 to 3,700).
+- The clean channel's standard deviation is 4.1 ADC counts (0.26 DAC codes). Its Haar wavelet
+  variance stays at least 10^6 below the noisy channel's at every scale.

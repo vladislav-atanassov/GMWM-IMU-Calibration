@@ -45,7 +45,7 @@ static const signal_gen_config_t signal_gen_config_app = {
     .white_std = 256.0f,                                                        /* white noise standard deviation */
     .gm        = {{.tc_s = 0.37f, .std = 16.0f}, {.tc_s = 8.3f, .std = 15.0f}}, /* bias instability */
     .rw_step   = 0.07f,                                                         /* rate random walk, per sample */
-    .seed      = 1U, /* the same seed reproduces the same noise */
+    .seed      = 2U, /* the same seed reproduces the same noise; emulated_imu.mat used 1 */
 };
 
 #endif /* SIGNAL_GEN_CONFIG_H */

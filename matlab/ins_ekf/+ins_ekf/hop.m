@@ -7,7 +7,8 @@ function h = hop(cfg, fs, n)
 % its heading about that axis follows a roll programme. The upward acceleration is piecewise
 % constant (cfg.flight_breaks_s, cfg.flight_up_accel_mps2) with cosine ramps, and a lateral
 % acceleration of cfg.lateral_accel_mps2 turns over cfg.lateral_period_s.
-% Returns t, p, v (NED [m, m/s]), R (3x3xn, body to NED), and for the interval ending at each
+% Returns fs, t, t_us (the firmware's microseconds since boot; the pad hold starts 2 s after
+% boot), p, v (NED [m, m/s]), R (3x3xn, body to NED), and for the interval ending at each
 % sample the ideal gyro [rad/s] and accelerometer [m/s^2] in BNO086 axes. They are the readings
 % that make the filter's own discretization exact: the mean rate over the interval, and the
 % specific force that, rotated by the attitude at the interval's start, gives its velocity change.
@@ -19,7 +20,9 @@ tf = (0:(n-1)*sub).' / (fs * sub);
 vf = cumtrapz(tf, af);
 pf = cumtrapz(tf, vf);
 samples = 1:sub:numel(tf);
+h.fs = fs;
 h.t = tf(samples);
+h.t_us = round(h.t * 1e6) + 2e6;
 h.v = vf(samples, :);
 h.p = pf(samples, :);
 a = af(samples, :);

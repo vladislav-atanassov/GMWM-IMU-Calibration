@@ -21,6 +21,26 @@
 \DeclareMathSizes{12}{13}{9}{6.6}
 \DeclareMathSizes{15}{16.2}{11}{8}
 \usepackage{array,booktabs,enumitem,listings}
+% lstlinebgrd shades whole code lines. Its numbers key clashes with listings 1.8+,
+% so it is loaded with that key disabled and the key is redefined afterwards.
+\makeatletter
+\let\old@lstKV@SwitchCases\lstKV@SwitchCases
+\def\lstKV@SwitchCases#1#2#3{}
+\makeatother
+\usepackage{lstlinebgrd}
+\makeatletter
+\let\lstKV@SwitchCases\old@lstKV@SwitchCases
+\lst@Key{numbers}{none}{%
+  \def\lst@PlaceNumber{\lst@linebgrd}%
+  \lstKV@SwitchCases{#1}%
+  {none:\\%
+   left:\def\lst@PlaceNumber{\llap{\normalfont
+     \lst@numberstyle{\thelstnumber}\kern\lst@numbersep}\lst@linebgrd}\\%
+   right:\def\lst@PlaceNumber{\rlap{\normalfont
+     \kern\linewidth \kern\lst@numbersep
+     \lst@numberstyle{\thelstnumber}}\lst@linebgrd}%
+  }{\PackageError{Listings}{Numbers #1 unknown}\@ehc}}
+\makeatother
 \usepackage{tikz,pgfplots}
 \usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,fit}
 \usepgfplotslibrary{groupplots}

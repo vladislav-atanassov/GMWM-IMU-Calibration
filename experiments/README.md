@@ -21,6 +21,7 @@ side by side.
 | [E10](E10-imu01-candidate-models/) | E10: Candidate gyro models on the fit log, checked against simulations | imu_static_01, 2.8 to 9.5 h | draft | 2026-12-01, historical inputs | Scales where the log's wavelet variance lies within 20 series simulated from the model, over the three axes: Datasheet 1 of 57; Allan variance 9 of 57; GMWM WN + RW 1 of 57; GMWM WN + GM + RW 3 of 57; GMWM WN + 2 GM + RW 8 of 57. |
 | [E11](E11-imu01-candidate-models-diagonal/) | E11: Candidate gyro models on the fit log with diagonal weights, checked against simulations | imu_static_01, 2.8 to 9.5 h | draft | 2026-11-30, historical inputs | Scales where the log's wavelet variance lies within 20 series simulated from the model, over the three axes: Datasheet 1 of 57; Allan variance 10 of 57; GMWM WN + RW 5 of 57; GMWM WN + GM + RW 5 of 57; GMWM WN + 2 GM + RW 20 of 57. |
 | [E12](E12-imu02-candidate-models-hop/) | E12: E11's candidate gyro models in the same navigation filter on an emulated hop | imu_static_02, 3.46222 to 5.01667 h | draft | 2026-12-01, historical inputs | Tilt RMSE over the climb, and 95% coverage over every quantity, by gyro model: Datasheet 0.154° (25% to 100%); Allan variance 0.0879° (70% to 100%); GMWM WN + RW 0.113° (25% to 100%); GMWM WN + GM + RW 0.0947° (65% to 100%); GMWM WN + 2 GM + RW 0.0803° (80% to 100%). |
+| [E13](E13-imu02-gmwm-contribution-hop/) | E13: What the GMWM gyro model adds to the INS EKF's accuracy on the emulated hop | imu_static_02, 2 to 7.5 h | draft | 2026-12-12, current | GMWM WN + 2 GM + RW against the other gyro models in the same filter, tilt RMSE over the climb, with 95% bootstrap intervals over runs: Datasheet ×0.512 [0.478, 0.555], lower in 62 of 68 runs; Allan variance ×0.935 [0.864, 1.004], lower in 47 of 68 runs. |
 <!-- index:end -->
 
 ## Run
@@ -234,6 +235,15 @@ added. `ins.csv` records, for each variant, quantity (`horizontal_position_m`,
 predicted SD (RMS over samples), and the share of samples inside its 95% region. A consistent
 filter's coverage is near 95%. `ins_trials.csv` gives each run's RMSE over the climb and its
 error at the end of the outage.
+
+Runs share the trajectory and, within a run, every variant gets the same errors and draws, so
+variants are compared run by run (E13). `ins_paired.csv` gives, for one `variant` against each
+`baseline`, quantity and segment, the ratio of their RMSEs (below 1 favors `variant`) with a
+percentile bootstrap interval that resamples whole runs, `wins` (the runs where `variant`'s own
+RMSE was lower) and a two-sided sign test on them. `subset` is `all`, or `outside_pilot` for the
+runs that do not overlap an earlier experiment's stretch of the log. `ins_consistency.csv` gives
+each variant's RMSE over its own predicted SD, with the same interval: a filter whose covariance
+holds its errors has 1, and above 1 it is overconfident.
 
 ### Candidate models
 

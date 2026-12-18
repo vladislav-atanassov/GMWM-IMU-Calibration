@@ -1,5 +1,10 @@
 # E09: Integrate the GMWM gyro model into an existing INS EKF and fly it on an emulated hop
 
+> **Superseded by [E13](../E13-imu02-gmwm-contribution-hop/)** for how much the GMWM gyro model
+> adds: E13 flies E11's models and the filter with no gyro model on 68 runs and compares them
+> run by run, with intervals. This record stays as run. It holds the original filter's bugs and the
+> first integration, and its GMWM model (E01's x, E04's y and z) is not E11's.
+
 **Conclusion:** The GMWM procedure applies to an existing filter as a 267-line patch. On 20
 emulated hops, GMWM's gyro model halved tilt RMSE against the datasheet model with the same
 patch (0.076° against 0.154°). It cut horizontal position error at the end of a 30 s GNSS

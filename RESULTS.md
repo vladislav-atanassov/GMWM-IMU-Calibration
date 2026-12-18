@@ -380,3 +380,252 @@ In 95% CI: the scales where the model's wavelet variance, fitted on another log,
 | z | GMWM WN + RW | 1 of 17 | 8.62 |
 | z | GMWM WN + GM + RW | 2 of 17 | 7.65 |
 | z | GMWM WN + 2 GM + RW | 6 of 17 | 2.84 |
+
+## E13 navigation filter on an emulated flight with the errors of imu_static_02, 2 to 7.5 h
+
+RMSE of each variant of the filter against the emulated truth, over the flight and at the end of the GNSS outage. Predicted SD is the filter's own; coverage is the share of samples inside its 95% region (chi-squared on the quantity's dimensions). A consistent filter covers about 95%.
+[Experiment setup](experiments/E13-imu02-gmwm-contribution-hop/README.md)
+
+| Quantity | Segment | Variant | Samples | RMSE | Predicted SD | 95% coverage |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| horizontal_position_m | flight | no_gyro_model | 20400 | 13.9 | 16 | 95% |
+| horizontal_position_m | outage_end | no_gyro_model | 68 | 73.2 | 80.9 | 99% |
+| vertical_position_m | flight | no_gyro_model | 20400 | 0.609 | 1 | 85% |
+| vertical_position_m | outage_end | no_gyro_model | 68 | 2.27 | 4.44 | 100% |
+| velocity_mps | flight | no_gyro_model | 20400 | 1.39 | 1.5 | 99% |
+| velocity_mps | outage_end | no_gyro_model | 68 | 5.71 | 5.8 | 99% |
+| tilt_deg | flight | no_gyro_model | 20400 | 0.8 | 0.868 | 94% |
+| tilt_deg | outage_end | no_gyro_model | 68 | 2.27 | 2.24 | 97% |
+| roll_deg | flight | no_gyro_model | 20400 | 8.9 | 2.7 | 49% |
+| roll_deg | outage_end | no_gyro_model | 68 | 9.36 | 3.19 | 49% |
+| horizontal_position_m | flight | datasheet | 20400 | 2.03 | 1.26 | 91% |
+| horizontal_position_m | outage_end | datasheet | 68 | 9.77 | 5.46 | 69% |
+| vertical_position_m | flight | datasheet | 20400 | 0.472 | 0.801 | 86% |
+| vertical_position_m | outage_end | datasheet | 68 | 0.912 | 3.2 | 100% |
+| velocity_mps | flight | datasheet | 20400 | 0.178 | 0.126 | 94% |
+| velocity_mps | outage_end | datasheet | 68 | 0.635 | 0.358 | 72% |
+| tilt_deg | flight | datasheet | 20400 | 0.13 | 0.0395 | 52% |
+| tilt_deg | outage_end | datasheet | 68 | 0.197 | 0.0501 | 41% |
+| roll_deg | flight | datasheet | 20400 | 0.564 | 0.621 | 93% |
+| roll_deg | outage_end | datasheet | 68 | 0.463 | 0.499 | 94% |
+| horizontal_position_m | flight | allan_variance | 20400 | 1.52 | 1.55 | 95% |
+| horizontal_position_m | outage_end | allan_variance | 68 | 7.26 | 7.04 | 94% |
+| vertical_position_m | flight | allan_variance | 20400 | 0.473 | 0.806 | 86% |
+| vertical_position_m | outage_end | allan_variance | 68 | 0.921 | 3.23 | 100% |
+| velocity_mps | flight | allan_variance | 20400 | 0.136 | 0.149 | 99% |
+| velocity_mps | outage_end | allan_variance | 68 | 0.479 | 0.47 | 96% |
+| tilt_deg | flight | allan_variance | 20400 | 0.0713 | 0.0621 | 90% |
+| tilt_deg | outage_end | allan_variance | 68 | 0.157 | 0.109 | 85% |
+| roll_deg | flight | allan_variance | 20400 | 0.519 | 0.633 | 96% |
+| roll_deg | outage_end | allan_variance | 68 | 0.412 | 0.524 | 96% |
+| horizontal_position_m | flight | gmwm_0gm | 20400 | 1.87 | 1.31 | 92% |
+| horizontal_position_m | outage_end | gmwm_0gm | 68 | 8.98 | 5.75 | 72% |
+| vertical_position_m | flight | gmwm_0gm | 20400 | 0.474 | 0.797 | 86% |
+| vertical_position_m | outage_end | gmwm_0gm | 68 | 0.922 | 3.18 | 100% |
+| velocity_mps | flight | gmwm_0gm | 20400 | 0.164 | 0.13 | 97% |
+| velocity_mps | outage_end | gmwm_0gm | 68 | 0.585 | 0.379 | 75% |
+| tilt_deg | flight | gmwm_0gm | 20400 | 0.0962 | 0.0469 | 70% |
+| tilt_deg | outage_end | gmwm_0gm | 68 | 0.181 | 0.0658 | 49% |
+| roll_deg | flight | gmwm_0gm | 20400 | 0.542 | 0.621 | 94% |
+| roll_deg | outage_end | gmwm_0gm | 68 | 0.452 | 0.499 | 94% |
+| horizontal_position_m | flight | gmwm_1gm | 20400 | 1.56 | 1.53 | 94% |
+| horizontal_position_m | outage_end | gmwm_1gm | 68 | 7.49 | 6.94 | 91% |
+| vertical_position_m | flight | gmwm_1gm | 20400 | 0.471 | 0.798 | 86% |
+| vertical_position_m | outage_end | gmwm_1gm | 68 | 0.904 | 3.19 | 100% |
+| velocity_mps | flight | gmwm_1gm | 20400 | 0.14 | 0.147 | 99% |
+| velocity_mps | outage_end | gmwm_1gm | 68 | 0.499 | 0.457 | 96% |
+| tilt_deg | flight | gmwm_1gm | 20400 | 0.0792 | 0.0606 | 87% |
+| tilt_deg | outage_end | gmwm_1gm | 68 | 0.168 | 0.0969 | 74% |
+| roll_deg | flight | gmwm_1gm | 20400 | 0.541 | 0.645 | 95% |
+| roll_deg | outage_end | gmwm_1gm | 68 | 0.429 | 0.545 | 96% |
+| horizontal_position_m | flight | gmwm_2gm | 20400 | 1.38 | 1.82 | 95% |
+| horizontal_position_m | outage_end | gmwm_2gm | 68 | 6.62 | 8.5 | 99% |
+| vertical_position_m | flight | gmwm_2gm | 20400 | 0.47 | 0.82 | 86% |
+| vertical_position_m | outage_end | gmwm_2gm | 68 | 0.898 | 3.3 | 100% |
+| velocity_mps | flight | gmwm_2gm | 20400 | 0.126 | 0.172 | 100% |
+| velocity_mps | outage_end | gmwm_2gm | 68 | 0.447 | 0.571 | 99% |
+| tilt_deg | flight | gmwm_2gm | 20400 | 0.0666 | 0.0771 | 96% |
+| tilt_deg | outage_end | gmwm_2gm | 68 | 0.158 | 0.147 | 93% |
+| roll_deg | flight | gmwm_2gm | 20400 | 0.533 | 0.659 | 96% |
+| roll_deg | outage_end | gmwm_2gm | 68 | 0.421 | 0.577 | 96% |
+
+[Per-run errors](experiments/E13-imu02-gmwm-contribution-hop/out/ins_trials.csv)
+
+## E13 GMWM WN + 2 GM + RW against each other variant of the navigation filter
+
+Ratio of GMWM WN + 2 GM + RW's RMSE to the other variant's on the same runs, with a 95% percentile bootstrap interval over runs; below 1 favors GMWM WN + 2 GM + RW. Wins: runs where its own RMSE (or error at the end of the outage) was lower; p: two-sided sign test. `outside_pilot` leaves out the runs that overlap E12's stretch of the log.
+[Experiment setup](experiments/E13-imu02-gmwm-contribution-hop/README.md)
+
+| Runs | Quantity | Segment | Against | RMSE ratio | Interval | Wins | Sign test p |
+| --- | --- | --- | --- | ---: | --- | ---: | ---: |
+| all | horizontal_position_m | flight | No gyro model | 0.100 | [0.082, 0.121] | 67 of 68 | 4.7e-19 |
+| all | horizontal_position_m | outage_end | No gyro model | 0.090 | [0.074, 0.111] | 67 of 68 | 4.7e-19 |
+| all | vertical_position_m | flight | No gyro model | 0.771 | [0.700, 0.847] | 46 of 68 | 0.0049 |
+| all | vertical_position_m | outage_end | No gyro model | 0.396 | [0.308, 0.509] | 44 of 68 | 0.021 |
+| all | velocity_mps | flight | No gyro model | 0.091 | [0.075, 0.110] | 68 of 68 | 6.8e-21 |
+| all | velocity_mps | outage_end | No gyro model | 0.078 | [0.063, 0.097] | 67 of 68 | 4.7e-19 |
+| all | tilt_deg | flight | No gyro model | 0.083 | [0.068, 0.101] | 68 of 68 | 6.8e-21 |
+| all | tilt_deg | outage_end | No gyro model | 0.070 | [0.052, 0.089] | 68 of 68 | 6.8e-21 |
+| all | roll_deg | flight | No gyro model | 0.060 | [0.045, 0.080] | 68 of 68 | 6.8e-21 |
+| all | roll_deg | outage_end | No gyro model | 0.045 | [0.032, 0.061] | 67 of 68 | 4.7e-19 |
+| all | horizontal_position_m | flight | Datasheet | 0.681 | [0.594, 0.791] | 45 of 68 | 0.01 |
+| all | horizontal_position_m | outage_end | Datasheet | 0.678 | [0.587, 0.792] | 46 of 68 | 0.0049 |
+| all | vertical_position_m | flight | Datasheet | 0.995 | [0.978, 1.016] | 40 of 68 | 0.18 |
+| all | vertical_position_m | outage_end | Datasheet | 0.985 | [0.927, 1.053] | 42 of 68 | 0.068 |
+| all | velocity_mps | flight | Datasheet | 0.708 | [0.621, 0.816] | 45 of 68 | 0.01 |
+| all | velocity_mps | outage_end | Datasheet | 0.704 | [0.608, 0.821] | 46 of 68 | 0.0049 |
+| all | tilt_deg | flight | Datasheet | 0.512 | [0.478, 0.555] | 62 of 68 | 8.2e-13 |
+| all | tilt_deg | outage_end | Datasheet | 0.803 | [0.705, 0.895] | 45 of 68 | 0.01 |
+| all | roll_deg | flight | Datasheet | 0.945 | [0.893, 0.985] | 49 of 68 | 0.00036 |
+| all | roll_deg | outage_end | Datasheet | 0.908 | [0.781, 1.018] | 36 of 68 | 0.72 |
+| all | horizontal_position_m | flight | Allan variance | 0.912 | [0.815, 1.012] | 42 of 68 | 0.068 |
+| all | horizontal_position_m | outage_end | Allan variance | 0.912 | [0.808, 1.019] | 42 of 68 | 0.068 |
+| all | vertical_position_m | flight | Allan variance | 0.992 | [0.986, 0.999] | 38 of 68 | 0.4 |
+| all | vertical_position_m | outage_end | Allan variance | 0.975 | [0.953, 0.995] | 36 of 68 | 0.72 |
+| all | velocity_mps | flight | Allan variance | 0.927 | [0.834, 1.022] | 43 of 68 | 0.038 |
+| all | velocity_mps | outage_end | Allan variance | 0.933 | [0.824, 1.046] | 41 of 68 | 0.11 |
+| all | tilt_deg | flight | Allan variance | 0.935 | [0.864, 1.004] | 47 of 68 | 0.0022 |
+| all | tilt_deg | outage_end | Allan variance | 1.007 | [0.892, 1.119] | 34 of 68 | 1 |
+| all | roll_deg | flight | Allan variance | 1.028 | [0.999, 1.049] | 29 of 68 | 0.27 |
+| all | roll_deg | outage_end | Allan variance | 1.022 | [0.931, 1.093] | 35 of 68 | 0.9 |
+| all | horizontal_position_m | flight | GMWM WN + RW | 0.740 | [0.662, 0.833] | 45 of 68 | 0.01 |
+| all | horizontal_position_m | outage_end | GMWM WN + RW | 0.737 | [0.654, 0.833] | 45 of 68 | 0.01 |
+| all | vertical_position_m | flight | GMWM WN + RW | 0.992 | [0.978, 1.006] | 37 of 68 | 0.54 |
+| all | vertical_position_m | outage_end | GMWM WN + RW | 0.974 | [0.927, 1.024] | 35 of 68 | 0.9 |
+| all | velocity_mps | flight | GMWM WN + RW | 0.768 | [0.690, 0.857] | 45 of 68 | 0.01 |
+| all | velocity_mps | outage_end | GMWM WN + RW | 0.764 | [0.674, 0.861] | 45 of 68 | 0.01 |
+| all | tilt_deg | flight | GMWM WN + RW | 0.692 | [0.647, 0.744] | 57 of 68 | 1.3e-08 |
+| all | tilt_deg | outage_end | GMWM WN + RW | 0.871 | [0.785, 0.960] | 44 of 68 | 0.021 |
+| all | roll_deg | flight | GMWM WN + RW | 0.984 | [0.936, 1.019] | 37 of 68 | 0.54 |
+| all | roll_deg | outage_end | GMWM WN + RW | 0.931 | [0.794, 1.051] | 33 of 68 | 0.9 |
+| all | horizontal_position_m | flight | GMWM WN + GM + RW | 0.887 | [0.833, 0.950] | 41 of 68 | 0.11 |
+| all | horizontal_position_m | outage_end | GMWM WN + GM + RW | 0.884 | [0.828, 0.951] | 43 of 68 | 0.038 |
+| all | vertical_position_m | flight | GMWM WN + GM + RW | 0.998 | [0.989, 1.008] | 31 of 68 | 0.54 |
+| all | vertical_position_m | outage_end | GMWM WN + GM + RW | 0.994 | [0.961, 1.030] | 34 of 68 | 1 |
+| all | velocity_mps | flight | GMWM WN + GM + RW | 0.901 | [0.850, 0.962] | 44 of 68 | 0.021 |
+| all | velocity_mps | outage_end | GMWM WN + GM + RW | 0.896 | [0.838, 0.965] | 44 of 68 | 0.021 |
+| all | tilt_deg | flight | GMWM WN + GM + RW | 0.841 | [0.814, 0.876] | 54 of 68 | 1.1e-06 |
+| all | tilt_deg | outage_end | GMWM WN + GM + RW | 0.939 | [0.893, 0.990] | 43 of 68 | 0.038 |
+| all | roll_deg | flight | GMWM WN + GM + RW | 0.986 | [0.965, 1.001] | 41 of 68 | 0.11 |
+| all | roll_deg | outage_end | GMWM WN + GM + RW | 0.981 | [0.907, 1.041] | 35 of 68 | 0.9 |
+| outside_pilot | horizontal_position_m | flight | No gyro model | 0.094 | [0.075, 0.120] | 48 of 48 | 7.1e-15 |
+| outside_pilot | horizontal_position_m | outage_end | No gyro model | 0.085 | [0.066, 0.110] | 48 of 48 | 7.1e-15 |
+| outside_pilot | vertical_position_m | flight | No gyro model | 0.777 | [0.698, 0.862] | 34 of 48 | 0.0055 |
+| outside_pilot | vertical_position_m | outage_end | No gyro model | 0.394 | [0.289, 0.531] | 33 of 48 | 0.013 |
+| outside_pilot | velocity_mps | flight | No gyro model | 0.085 | [0.068, 0.109] | 48 of 48 | 7.1e-15 |
+| outside_pilot | velocity_mps | outage_end | No gyro model | 0.073 | [0.055, 0.096] | 48 of 48 | 7.1e-15 |
+| outside_pilot | tilt_deg | flight | No gyro model | 0.075 | [0.059, 0.096] | 48 of 48 | 7.1e-15 |
+| outside_pilot | tilt_deg | outage_end | No gyro model | 0.059 | [0.041, 0.084] | 48 of 48 | 7.1e-15 |
+| outside_pilot | roll_deg | flight | No gyro model | 0.061 | [0.042, 0.090] | 48 of 48 | 7.1e-15 |
+| outside_pilot | roll_deg | outage_end | No gyro model | 0.047 | [0.031, 0.071] | 47 of 48 | 3.5e-13 |
+| outside_pilot | horizontal_position_m | flight | Datasheet | 0.662 | [0.557, 0.807] | 31 of 48 | 0.059 |
+| outside_pilot | horizontal_position_m | outage_end | Datasheet | 0.656 | [0.547, 0.808] | 31 of 48 | 0.059 |
+| outside_pilot | vertical_position_m | flight | Datasheet | 0.994 | [0.971, 1.024] | 29 of 48 | 0.19 |
+| outside_pilot | vertical_position_m | outage_end | Datasheet | 0.983 | [0.901, 1.074] | 30 of 48 | 0.11 |
+| outside_pilot | velocity_mps | flight | Datasheet | 0.687 | [0.580, 0.832] | 32 of 48 | 0.029 |
+| outside_pilot | velocity_mps | outage_end | Datasheet | 0.677 | [0.555, 0.834] | 31 of 48 | 0.059 |
+| outside_pilot | tilt_deg | flight | Datasheet | 0.511 | [0.460, 0.571] | 42 of 48 | 1e-07 |
+| outside_pilot | tilt_deg | outage_end | Datasheet | 0.748 | [0.607, 0.879] | 34 of 48 | 0.0055 |
+| outside_pilot | roll_deg | flight | Datasheet | 0.939 | [0.866, 0.988] | 36 of 48 | 0.00072 |
+| outside_pilot | roll_deg | outage_end | Datasheet | 0.904 | [0.743, 1.030] | 27 of 48 | 0.47 |
+| outside_pilot | horizontal_position_m | flight | Allan variance | 0.939 | [0.836, 1.047] | 28 of 48 | 0.31 |
+| outside_pilot | horizontal_position_m | outage_end | Allan variance | 0.936 | [0.823, 1.051] | 28 of 48 | 0.31 |
+| outside_pilot | vertical_position_m | flight | Allan variance | 0.990 | [0.982, 0.998] | 29 of 48 | 0.19 |
+| outside_pilot | vertical_position_m | outage_end | Allan variance | 0.968 | [0.939, 0.995] | 26 of 48 | 0.67 |
+| outside_pilot | velocity_mps | flight | Allan variance | 0.944 | [0.845, 1.045] | 29 of 48 | 0.19 |
+| outside_pilot | velocity_mps | outage_end | Allan variance | 0.944 | [0.823, 1.062] | 28 of 48 | 0.31 |
+| outside_pilot | tilt_deg | flight | Allan variance | 0.937 | [0.856, 1.015] | 33 of 48 | 0.013 |
+| outside_pilot | tilt_deg | outage_end | Allan variance | 1.000 | [0.866, 1.138] | 23 of 48 | 0.89 |
+| outside_pilot | roll_deg | flight | Allan variance | 1.032 | [0.995, 1.056] | 21 of 48 | 0.47 |
+| outside_pilot | roll_deg | outage_end | Allan variance | 1.026 | [0.911, 1.109] | 26 of 48 | 0.67 |
+| outside_pilot | horizontal_position_m | flight | GMWM WN + RW | 0.731 | [0.643, 0.848] | 31 of 48 | 0.059 |
+| outside_pilot | horizontal_position_m | outage_end | GMWM WN + RW | 0.725 | [0.632, 0.844] | 31 of 48 | 0.059 |
+| outside_pilot | vertical_position_m | flight | GMWM WN + RW | 0.989 | [0.971, 1.009] | 28 of 48 | 0.31 |
+| outside_pilot | vertical_position_m | outage_end | GMWM WN + RW | 0.969 | [0.903, 1.037] | 26 of 48 | 0.67 |
+| outside_pilot | velocity_mps | flight | GMWM WN + RW | 0.754 | [0.667, 0.866] | 31 of 48 | 0.059 |
+| outside_pilot | velocity_mps | outage_end | GMWM WN + RW | 0.740 | [0.641, 0.862] | 30 of 48 | 0.11 |
+| outside_pilot | tilt_deg | flight | GMWM WN + RW | 0.679 | [0.625, 0.753] | 38 of 48 | 6.2e-05 |
+| outside_pilot | tilt_deg | outage_end | GMWM WN + RW | 0.815 | [0.706, 0.923] | 31 of 48 | 0.059 |
+| outside_pilot | roll_deg | flight | GMWM WN + RW | 0.980 | [0.913, 1.024] | 27 of 48 | 0.47 |
+| outside_pilot | roll_deg | outage_end | GMWM WN + RW | 0.931 | [0.757, 1.070] | 26 of 48 | 0.67 |
+| outside_pilot | horizontal_position_m | flight | GMWM WN + GM + RW | 0.887 | [0.818, 0.975] | 27 of 48 | 0.47 |
+| outside_pilot | horizontal_position_m | outage_end | GMWM WN + GM + RW | 0.882 | [0.809, 0.977] | 28 of 48 | 0.31 |
+| outside_pilot | vertical_position_m | flight | GMWM WN + GM + RW | 0.998 | [0.985, 1.012] | 24 of 48 | 1 |
+| outside_pilot | vertical_position_m | outage_end | GMWM WN + GM + RW | 0.997 | [0.949, 1.044] | 26 of 48 | 0.67 |
+| outside_pilot | velocity_mps | flight | GMWM WN + GM + RW | 0.897 | [0.830, 0.982] | 29 of 48 | 0.19 |
+| outside_pilot | velocity_mps | outage_end | GMWM WN + GM + RW | 0.887 | [0.810, 0.986] | 30 of 48 | 0.11 |
+| outside_pilot | tilt_deg | flight | GMWM WN + GM + RW | 0.837 | [0.799, 0.894] | 35 of 48 | 0.0021 |
+| outside_pilot | tilt_deg | outage_end | GMWM WN + GM + RW | 0.911 | [0.842, 0.995] | 30 of 48 | 0.11 |
+| outside_pilot | roll_deg | flight | GMWM WN + GM + RW | 0.985 | [0.955, 1.004] | 30 of 48 | 0.11 |
+| outside_pilot | roll_deg | outage_end | GMWM WN + GM + RW | 0.978 | [0.882, 1.048] | 25 of 48 | 0.89 |
+
+RMSE over the filter's own predicted SD, with a 95% bootstrap interval over runs. A filter whose covariance holds its errors has 1; above 1 it is overconfident.
+
+| Quantity | Segment | Variant | RMSE / predicted SD | Interval |
+| --- | --- | --- | ---: | --- |
+| horizontal_position_m | flight | No gyro model | 0.87 | [0.75, 0.99] |
+| horizontal_position_m | outage_end | No gyro model | 0.90 | [0.79, 1.03] |
+| vertical_position_m | flight | No gyro model | 0.61 | [0.55, 0.67] |
+| vertical_position_m | outage_end | No gyro model | 0.51 | [0.42, 0.60] |
+| velocity_mps | flight | No gyro model | 0.92 | [0.81, 1.05] |
+| velocity_mps | outage_end | No gyro model | 0.98 | [0.86, 1.11] |
+| tilt_deg | flight | No gyro model | 0.92 | [0.84, 1.01] |
+| tilt_deg | outage_end | No gyro model | 1.01 | [0.91, 1.10] |
+| roll_deg | flight | No gyro model | 3.30 | [2.58, 4.06] |
+| roll_deg | outage_end | No gyro model | 2.94 | [2.32, 3.59] |
+| horizontal_position_m | flight | Datasheet | 1.61 | [1.32, 1.90] |
+| horizontal_position_m | outage_end | Datasheet | 1.79 | [1.45, 2.12] |
+| vertical_position_m | flight | Datasheet | 0.59 | [0.54, 0.64] |
+| vertical_position_m | outage_end | Datasheet | 0.28 | [0.24, 0.33] |
+| velocity_mps | flight | Datasheet | 1.41 | [1.16, 1.65] |
+| velocity_mps | outage_end | Datasheet | 1.77 | [1.42, 2.11] |
+| tilt_deg | flight | Datasheet | 3.29 | [2.65, 3.93] |
+| tilt_deg | outage_end | Datasheet | 3.93 | [2.98, 4.84] |
+| roll_deg | flight | Datasheet | 0.91 | [0.78, 1.05] |
+| roll_deg | outage_end | Datasheet | 0.93 | [0.77, 1.09] |
+| horizontal_position_m | flight | Allan variance | 0.98 | [0.86, 1.10] |
+| horizontal_position_m | outage_end | Allan variance | 1.03 | [0.89, 1.17] |
+| vertical_position_m | flight | Allan variance | 0.59 | [0.54, 0.64] |
+| vertical_position_m | outage_end | Allan variance | 0.29 | [0.23, 0.34] |
+| velocity_mps | flight | Allan variance | 0.91 | [0.80, 1.02] |
+| velocity_mps | outage_end | Allan variance | 1.02 | [0.87, 1.18] |
+| tilt_deg | flight | Allan variance | 1.15 | [0.99, 1.31] |
+| tilt_deg | outage_end | Allan variance | 1.44 | [1.14, 1.77] |
+| roll_deg | flight | Allan variance | 0.82 | [0.70, 0.96] |
+| roll_deg | outage_end | Allan variance | 0.79 | [0.64, 0.95] |
+| horizontal_position_m | flight | GMWM WN + RW | 1.43 | [1.21, 1.64] |
+| horizontal_position_m | outage_end | GMWM WN + RW | 1.56 | [1.31, 1.81] |
+| vertical_position_m | flight | GMWM WN + RW | 0.59 | [0.55, 0.65] |
+| vertical_position_m | outage_end | GMWM WN + RW | 0.29 | [0.24, 0.34] |
+| velocity_mps | flight | GMWM WN + RW | 1.26 | [1.07, 1.45] |
+| velocity_mps | outage_end | GMWM WN + RW | 1.54 | [1.28, 1.81] |
+| tilt_deg | flight | GMWM WN + RW | 2.05 | [1.71, 2.42] |
+| tilt_deg | outage_end | GMWM WN + RW | 2.76 | [2.14, 3.43] |
+| roll_deg | flight | GMWM WN + RW | 0.87 | [0.75, 1.01] |
+| roll_deg | outage_end | GMWM WN + RW | 0.91 | [0.74, 1.08] |
+| horizontal_position_m | flight | GMWM WN + GM + RW | 1.02 | [0.87, 1.17] |
+| horizontal_position_m | outage_end | GMWM WN + GM + RW | 1.08 | [0.91, 1.25] |
+| vertical_position_m | flight | GMWM WN + GM + RW | 0.59 | [0.54, 0.64] |
+| vertical_position_m | outage_end | GMWM WN + GM + RW | 0.28 | [0.23, 0.34] |
+| velocity_mps | flight | GMWM WN + GM + RW | 0.95 | [0.81, 1.09] |
+| velocity_mps | outage_end | GMWM WN + GM + RW | 1.09 | [0.90, 1.30] |
+| tilt_deg | flight | GMWM WN + GM + RW | 1.31 | [1.08, 1.54] |
+| tilt_deg | outage_end | GMWM WN + GM + RW | 1.74 | [1.30, 2.18] |
+| roll_deg | flight | GMWM WN + GM + RW | 0.84 | [0.71, 0.99] |
+| roll_deg | outage_end | GMWM WN + GM + RW | 0.79 | [0.63, 0.96] |
+| horizontal_position_m | flight | GMWM WN + 2 GM + RW | 0.76 | [0.66, 0.86] |
+| horizontal_position_m | outage_end | GMWM WN + 2 GM + RW | 0.78 | [0.67, 0.90] |
+| vertical_position_m | flight | GMWM WN + 2 GM + RW | 0.57 | [0.53, 0.63] |
+| vertical_position_m | outage_end | GMWM WN + 2 GM + RW | 0.27 | [0.22, 0.33] |
+| velocity_mps | flight | GMWM WN + 2 GM + RW | 0.73 | [0.64, 0.83] |
+| velocity_mps | outage_end | GMWM WN + 2 GM + RW | 0.78 | [0.65, 0.92] |
+| tilt_deg | flight | GMWM WN + 2 GM + RW | 0.86 | [0.73, 1.01] |
+| tilt_deg | outage_end | GMWM WN + 2 GM + RW | 1.07 | [0.81, 1.34] |
+| roll_deg | flight | GMWM WN + 2 GM + RW | 0.81 | [0.67, 0.96] |
+| roll_deg | outage_end | GMWM WN + 2 GM + RW | 0.73 | [0.57, 0.91] |
+
+![Full GMWM's RMSE against each other variant's](experiments/E13-imu02-gmwm-contribution-hop/out/ins_gain.png)
+
+![RMSE against the filter's own predicted SD](experiments/E13-imu02-gmwm-contribution-hop/out/ins_consistency.png)
+
+![RMS error and predicted SD through the climb](experiments/E13-imu02-gmwm-contribution-hop/out/ins_climb.png)

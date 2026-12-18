@@ -22,7 +22,7 @@ TIM6 ticks at 1 kHz and triggers both DAC channels and an ADC2 scan of both on t
 2. **Stream the IMU.** Firmware for the XIAO that reads the LSM6DS3TR-C's raw gyro, accelerometer, and temperature and streams them to the PC over USB.
 3. **Real IMU data.** Long static logs from the XIAO, GMWM fitted to each gyro axis (E01 to E04), and its drift prediction checked on a second log (E05). The accelerometer has no GMWM model yet.
 4. **Kalman filters.** The fitted model as filter states: a gyro bias tracker (E06, E07), an attitude EKF (E08), and an existing INS/GNSS EKF flown on an emulated hop (E09).
-5. **Compare.** GMWM against the Allan-variance and datasheet models, tested as Stebler et al. (2014) and Zhao & Zhao (2023) test them (E10 to E12).
+5. **Compare.** GMWM against the Allan-variance and datasheet models, tested as Stebler et al. (2014) and Zhao & Zhao (2023) test them (E10 to E12). Then measure what GMWM adds to the navigation filter's accuracy on 68 emulated hops (E13).
 
 ## Gyro experiments
 
@@ -39,6 +39,13 @@ E08 runs E07's replay through a full attitude filter, gyro and accelerometer tog
 E09 integrates the gyro model into an existing INS/GNSS EKF, the [external/stm32_ekf](external/stm32_ekf) submodule patched by [firmware/ins_ekf](firmware/ins_ekf/), and flies it on an emulated hop with `imu_static_02`'s real errors. GMWM's model halved tilt RMSE against the datasheet's (0.076° against 0.154°), and its 95% regions covered 85–100% of samples against 25–100%. [Results](RESULTS.md#e09-navigation-filter-on-an-emulated-flight-with-the-errors-of-imu_static_02-346222-to-501667-h)
 
 E10 to E12 compare the models the way Stebler et al. (2014) and Zhao & Zhao (2023) do: GMWM with no, one and two Gauss–Markov terms, the Allan-variance model and the datasheet's, fitted on `imu_static_01`, checked against series simulated from each, then flown in the same filter on `imu_static_02`. Only the full GMWM model held its errors inside its own 95% regions: tilt 0.080° against a predicted 0.077°, 93% coverage, where the datasheet model had 0.154° and 43%. [Results](RESULTS.md#e12-navigation-filter-on-an-emulated-flight-with-the-errors-of-imu_static_02-346222-to-501667-h)
+
+E13 is the final hop experiment and replaces E09 and E12. It flies E11's models, and the filter with no gyro model, on 68 runs from `imu_static_02`, and compares them run by run, with bootstrap intervals.
+- **Against the datasheet model** in the same filter, GMWM's model halved the tilt error over the climb (RMSE ratio 0.51, 95% interval 0.48–0.56, lower in 62 of 68 runs). It also cut position and velocity error at the end of the GNSS outage by about 30%.
+- **Against the Allan-variance model,** its tilt error was 6.5% lower and lower in 47 of 68 runs, but the interval reaches 1.004, so the accuracy gain is not established.
+- **What it adds over Allan variance is consistency.** Only its filter's 95% regions held its tilt errors, with 96% and 93% coverage over the climb and at the end of the outage, against Allan variance's 90% and 85%.
+
+[Report](experiments/E13-imu02-gmwm-contribution-hop/)
 
 ## Repository layout
 
@@ -73,7 +80,7 @@ E10 to E12 compare the models the way Stebler et al. (2014) and Zhao & Zhao (202
 ├── matlab/
 │   ├── wavelets/                     fit, simulate and evaluate gyro noise profiles
 │   ├── mekf/                         attitude EKF from gyro and accelerometer with a GMWM gyro model, and its tests
-│   ├── ins_ekf/                      builds and replays firmware/ins_ekf; writes its gyro model; emulates a hop
+│   ├── ins_ekf/                      builds and replays firmware/ins_ekf; writes its gyro model; emulates and scores a hop
 │   ├── record_imu.m                  captures a fixed duration of samples with the Python recorder
 │   ├── emulated_imu.m                fits GMWM to the emulated IMU: recorded or simulated
 │   ├── imu_noise.m                   records a short static log from the XIAO and plots its noise
@@ -86,7 +93,7 @@ E10 to E12 compare the models the way Stebler et al. (2014) and Zhao & Zhao (202
 ├── data/                             recordings; README.md lists them with checksums
 ├── external/
 │   ├── simts/                        submodule: SMAC-Group's R package with the reference GMWM
-│   └── stm32_ekf/                    submodule: the INS/GNSS EKF that E09 and E12 patch and fly
+│   └── stm32_ekf/                    submodule: the INS/GNSS EKF that E09, E12 and E13 patch and fly
 ├── tools/
 │   └── gmwm/                         builds and flashes the Nucleo, records and decodes both streams
 ├── presentation/                     lecture on wavelets and GMWM (PDF, in Bulgarian)

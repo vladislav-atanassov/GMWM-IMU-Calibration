@@ -63,6 +63,9 @@ COLUMNS = {
                             "gmwm_error_deg", "datasheet_sd_deg", "gmwm_sd_deg"],
     "ins.csv": ["sensor", "variant", "quantity", "segment", "trials", "rmse", "predicted_sd", "coverage"],
     "ins_trials.csv": ["sensor", "variant", "run", "run_start_s", "quantity", "flight_rmse", "outage_end_error"],
+    "ins_paired.csv": ["sensor", "subset", "variant", "baseline", "quantity", "segment", "runs", "rmse_ratio",
+                       "ci_low", "ci_high", "wins", "sign_test_p"],
+    "ins_consistency.csv": ["sensor", "variant", "quantity", "segment", "runs", "rmse_to_sd", "ci_low", "ci_high"],
     "models.csv": ["sensor", "axis", "model", "term", "parameter", "value", "unit"],
     "wv_check.csv": ["sensor", "axis", "model", "data", "scales", "inside_simulations", "model_inside_ci",
                      "max_log10_ratio"],
@@ -70,6 +73,8 @@ COLUMNS = {
 # The candidate gyro models of E10 to E12, in report order
 MODEL_LABELS = {"datasheet": "Datasheet", "allan_variance": "Allan variance", "gmwm_0gm": "GMWM WN + RW",
                 "gmwm_1gm": "GMWM WN + GM + RW", "gmwm_2gm": "GMWM WN + 2 GM + RW"}
+# The navigation filter's variants: the filter without a gyro model, then the candidate models
+VARIANT_LABELS = {"no_gyro_model": "No gyro model", **MODEL_LABELS}
 # Each experiment writes at least one of these
 MAIN_OUTPUTS = ("params.csv", "drift.csv", "correction.csv", "attitude.csv", "ins.csv", "models.csv")
 # One unit per quantity and sensor, so results compare without conversions (see experiments/README.md)
@@ -492,6 +497,17 @@ def build_report() -> tuple[str, str]:
                                  f"({min(cover):.0%} to {max(cover):.0%})")
                 conclusion = ("Tilt RMSE over the climb, and 95% coverage over every quantity, by gyro model: "
                               + "; ".join(parts) + ".")
+        paired = [r for r in _read_csv(exp / "out/ins_paired.csv") if r["subset"] == "all"
+                  and (r["quantity"], r["segment"]) == (cfg.get("primary_quantity"), cfg.get("primary_segment"))
+                  and r["baseline"] in cfg.get("primary_baselines", [])]
+        if paired:
+            parts = [f"{VARIANT_LABELS.get(r['baseline'], r['baseline'])} ×{float(r['rmse_ratio']):.3f} "
+                     f"[{float(r['ci_low']):.3f}, {float(r['ci_high']):.3f}], lower in {r['wins']} of {r['runs']} runs"
+                     for r in paired]
+            conclusion = (f"{VARIANT_LABELS.get(paired[0]['variant'], paired[0]['variant'])} against the other gyro "
+                          f"models in the same filter, {_PAIRED_WHAT.get(paired[0]['quantity'], paired[0]['quantity'])} "
+                          f"RMSE {'over the climb' if paired[0]['segment'] == 'flight' else 'at the end of the outage'}"
+                          f", with {float(cfg['confidence']):.0%} bootstrap intervals over runs: " + "; ".join(parts) + ".")
         checks = [r for r in _read_csv(exp / "out/wv_check.csv") if r["data"] == "fit"]
         if checks:
             parts = []
@@ -571,7 +587,8 @@ def build_report() -> tuple[str, str]:
             for png in sorted((exp / "out").glob(f"{sensor}*.png")):
                 lines += [f"**{_exp_id(exp)}:** `{png.name}`", "", f"![{exp.name} {png.stem}]({_rel(png)})", ""]
     reports = {"drift.csv": _drift_report, "correction.csv": _correction_report,
-               "attitude.csv": _attitude_report, "ins.csv": _ins_report, "wv_check.csv": _model_check_report}
+               "attitude.csv": _attitude_report, "ins.csv": _ins_report, "ins_paired.csv": _paired_report,
+               "wv_check.csv": _model_check_report}
     for exp, cfg, *_ in runs:
         for name, render in reports.items():
             rows = _read_csv(exp / "out" / name)
@@ -649,6 +666,42 @@ def _attitude_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
     return lines + _output_links(exp, (("attitude_trials.csv", "Per-window rotations and predicted SDs"),
                                        ("attitude.png", "Accrued rotation against time without reference"),
                                        ("attitude_trials.png", "Each window's rotation about z with its 95% interval")))
+
+
+_PAIRED_WHAT = {"horizontal_position_m": "horizontal position", "vertical_position_m": "vertical position",
+                "velocity_mps": "velocity", "tilt_deg": "tilt", "roll_deg": "roll"}
+
+
+def _paired_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:
+    """E13: one variant against each other variant, run by run, and each variant's consistency."""
+    tested = VARIANT_LABELS.get(rows[0]["variant"], rows[0]["variant"])
+    level = f"{float(cfg['confidence']):.0%}"
+    lines = [f"## {_exp_id(exp)} {tested} against each other variant of the navigation filter", "",
+             f"Ratio of {tested}'s RMSE to the other variant's on the same runs, with a {level} percentile bootstrap "
+             "interval over runs; below 1 favors " + tested + ". Wins: runs where its own RMSE (or error at the end of "
+             "the outage) was lower; p: two-sided sign test. `outside_pilot` leaves out the runs that overlap E12's "
+             "stretch of the log.", f"[Experiment setup]({_rel(exp / 'README.md')})", "",
+             "| Runs | Quantity | Segment | Against | RMSE ratio | Interval | Wins | Sign test p |",
+             "| --- | --- | --- | --- | ---: | --- | ---: | ---: |"]
+    for r in rows:
+        lines.append(f"| {r['subset']} | {r['quantity']} | {r['segment']} | "
+                     f"{VARIANT_LABELS.get(r['baseline'], r['baseline'])} | {float(r['rmse_ratio']):.3f} | "
+                     f"[{float(r['ci_low']):.3f}, {float(r['ci_high']):.3f}] | {r['wins']} of {r['runs']} | "
+                     f"{float(r['sign_test_p']):.2g} |")
+    lines.append("")
+    consistency = _read_csv(exp / "out/ins_consistency.csv")
+    if consistency:
+        lines += [f"RMSE over the filter's own predicted SD, with a {level} bootstrap interval over runs. A filter whose "
+                  "covariance holds its errors has 1; above 1 it is overconfident.", "",
+                  "| Quantity | Segment | Variant | RMSE / predicted SD | Interval |",
+                  "| --- | --- | --- | ---: | --- |"]
+        for r in consistency:
+            lines.append(f"| {r['quantity']} | {r['segment']} | {VARIANT_LABELS.get(r['variant'], r['variant'])} | "
+                         f"{float(r['rmse_to_sd']):.2f} | [{float(r['ci_low']):.2f}, {float(r['ci_high']):.2f}] |")
+        lines.append("")
+    return lines + _output_links(exp, (("ins_gain.png", "Full GMWM's RMSE against each other variant's"),
+                                       ("ins_consistency.png", "RMSE against the filter's own predicted SD"),
+                                       ("ins_climb.png", "RMS error and predicted SD through the climb")))
 
 
 def _model_check_report(exp: Path, cfg: dict, rows: list[dict]) -> list[str]:

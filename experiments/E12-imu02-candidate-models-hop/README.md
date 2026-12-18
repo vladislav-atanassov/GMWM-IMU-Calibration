@@ -1,5 +1,11 @@
 # E12: E11's candidate gyro models in the same navigation filter on an emulated hop
 
+> **Superseded by [E13](../E13-imu02-gmwm-contribution-hop/),** which repeats this test on 68 runs
+> and compares the models run by run, with intervals. The ranking against the datasheet model and
+> the full model's consistency hold there. The "lowest error" claims below rest on totals: in E13,
+> the differences from the Allan-variance model are within the run-to-run spread, and at the end of
+> the outage its tilt error equals full GMWM's. This record stays as run, as E13's pilot.
+
 **Conclusion:** The models rank in the order Stebler et al. (2014) found. In the same filter, on
 errors from a log none of them was fitted on, the full GMWM model (WN + 2 GM + RW) had the
 lowest error in tilt, horizontal position and velocity, over the climb and at the end of the

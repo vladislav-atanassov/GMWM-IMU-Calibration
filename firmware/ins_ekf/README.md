@@ -4,7 +4,8 @@ The filter in `external/stm32_ekf` (BNO086 and NEO-M9N on an STM32F446, FreeRTOS
 loosely coupled INS/GNSS EKF with ten states: NED position, NED velocity and a quaternion. The
 gyroscope and accelerometer drive the prediction, and GNSS position and velocity correct it.
 This folder runs that filter on the PC from its own C, unmodified or patched, so it can be
-tested on emulated flights. [E09](../../experiments/E09-imu02-ins-ekf-hop/) is the first test.
+tested on emulated flights. [E09](../../experiments/E09-imu02-ins-ekf-hop/) is the first test, and
+[E13](../../experiments/E13-imu02-gmwm-contribution-hop/) the final one.
 
 `external/stm32_ekf` is a submodule of
 [tu-sofia010/stm32_ekf](https://gitlab.com/tu-sofia010/stm32_ekf), pinned to the commit on its
@@ -27,9 +28,19 @@ python firmware/ins_ekf/host/build.py fixed out/fixed.exe -D EKF_YAW_SD_DEG=2
 python firmware/ins_ekf/host/build.py gyro out/gyro.exe --model-dir <dir with gyro_model.h>
 ```
 
-`matlab/ins_ekf/+ins_ekf/` drives this from MATLAB. `write_gyro_model` writes `gyro_model.h` from a
-GMWM fit, `build` builds a variant, `replay` runs messages through it, and `hop` emulates a
-flight.
+`matlab/ins_ekf/+ins_ekf/` drives this from MATLAB:
+
+| | |
+| --- | --- |
+| `write_gyro_model` | Writes `gyro_model.h` from a GMWM fit |
+| `build` | Builds a variant |
+| `hop` | Emulates a flight: the truth and an ideal BNO086's readings |
+| `messages` | One run of a flight as replay messages: the readings plus sensor errors, a turn-on bias, a yaw input and GNSS with an outage |
+| `replay` | Runs messages through a variant |
+| `score` | The replay's errors against the truth, and the filter's own covariance of each |
+
+`runtests("matlab/ins_ekf/tests")` checks them, the last test against a built filter on perfect
+sensors.
 
 ## 01: fixes
 
